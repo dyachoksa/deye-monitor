@@ -1,0 +1,24 @@
+.deye-information {
+    padding: 0.45em 0.5em;
+}
+
+.deye-readings {
+    width: 24em;
+    padding: 0 0.5em;
+}
+
+.deye-details {
+    spacing: 0.2em;
+}
+
+.deye-row {
+    spacing: 1em;
+}
+
+.deye-emphasis, .deye-group {
+    font-weight: bold;
+}
+
+.deye-group {
+    padding-top: 0.65em;
+}
