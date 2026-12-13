@@ -5,7 +5,7 @@ sim: export SCENARIO ?= reference
 export SCENARIO
 
 .DEFAULT_GOAL := help
-.PHONY: help build fmt fmt-check vet lint test test-race coverage coverage-html check sim sim-list daemon test-integration clean
+.PHONY: help build fmt fmt-check vet lint test test-race coverage coverage-html check sim sim-list daemon cli test-integration test-integration-race clean
 
 help: ## Show available development commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  make %-16s %s\n", $$1, $$2}' Makefile
@@ -13,13 +13,19 @@ help: ## Show available development commands
 build: ## Build all Go packages
 	$(GO) build ./...
 	mkdir -p .build
-	$(GO) build -o .build/deye-monitord ./cmd/deye-monitord
+	$(GO) build -o .build/ ./cmd/...
+
+cli: ## Run the client, e.g. make cli ARGS="status --json"
+	@$(GO) run ./cmd/deye-monitor $(ARGS)
 
 daemon: build ## Run foreground simulation with SCENARIO=reference or another name
 	@.build/deye-monitord --simulate "$$SCENARIO"
 
-test-integration: ## Run daemon tests on private session buses
-	$(GO) test -tags=integration -count=1 -timeout=90s ./cmd/deye-monitord
+test-integration: ## Include daemon and client tests on private session buses
+	$(GO) test -tags=integration -count=1 -timeout=90s ./...
+
+test-integration-race: ## Include private-bus tests under the race detector
+	$(GO) test -race -tags=integration -count=1 -timeout=90s ./...
 
 fmt: ## Format Go sources in place
 	$(GOFMT) -w .
@@ -58,4 +64,4 @@ sim-list: ## List simulation scenarios
 	@$(GO) run ./tools/sim --list
 
 clean: ## Remove generated binary and coverage files
-	rm -f .build/deye-monitord .build/coverage.out .build/coverage.html .build/all.out
+	rm -f .build/deye-monitor .build/deye-monitord .build/coverage.out .build/coverage.html .build/all.out
