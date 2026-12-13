@@ -1,0 +1,14 @@
+[Unit]
+Description=Deye Monitor local telemetry service
+
+[Service]
+Type=dbus
+BusName=dev.sdyachok.DeyeMonitor
+ExecStart=%h/.local/bin/deye-monitord
+Restart=on-failure
+RestartPreventExitStatus=2
+RestartSec=5s
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
