@@ -39,10 +39,15 @@ func TestWireSnapshot(t *testing.T) {
 	if err := dbus.Store(decoded.Body, &got); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(got, s) || len(got.Values) != 16 || got.Sequence != "18446744073709551615" || got.PublishedMS != 1234567890123 || got.Health != "communication lost" || got.Relay != (Relay{"valid", 0, false}) {
+	if !reflect.DeepEqual(got, s) || len(got.Values) != 16 || got.Sequence != "18446744073709551615" || got.PublishedMS != 1234567890123 || got.Health != "communication lost" || got.Relay != (Relay{Quality: "valid", AtMS: 0, Value: false}) {
 		t.Fatal(got)
 	}
-	for key, want := range map[string]Number{"LoadW": {"valid", 0, 0}, "BatteryV": {"invalid", 0, 0}, "GridV3": {"stale", 0, 220}, "SolarW": {"unavailable", -1, 0}} {
+	for key, want := range map[string]Number{
+		"LoadW":    {Quality: "valid"},
+		"BatteryV": {Quality: "invalid"},
+		"GridV3":   {Quality: "stale", Value: 220},
+		"SolarW":   {Quality: "unavailable", AtMS: -1},
+	} {
 		if got.Values[key] != want {
 			t.Error(key, got.Values[key])
 		}

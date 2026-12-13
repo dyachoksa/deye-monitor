@@ -6,30 +6,13 @@ import (
 	"time"
 
 	"sdyachok.dev/deye-monitor/internal/daemon"
+	"sdyachok.dev/deye-monitor/internal/protocol"
 	"sdyachok.dev/deye-monitor/internal/telemetry"
 )
 
-// Field order is part of the Monitor1 wire contract.
-type Snapshot struct {
-	Sequence               string
-	PublishedMS            int64
-	Source                 string
-	AtMS                   int64
-	Health, Grid, From, To string
-	Values                 map[string]Number
-	Relay                  Relay
-}
-
-type Number struct {
-	Quality string
-	AtMS    int64
-	Value   float64
-}
-type Relay struct {
-	Quality string
-	AtMS    int64
-	Value   bool
-}
+type Snapshot = protocol.Snapshot
+type Number = protocol.Number
+type Relay = protocol.Relay
 
 func millis(t time.Time) int64 {
 	if t.IsZero() {
@@ -52,7 +35,7 @@ func quality(q telemetry.Quality) string {
 }
 
 func number(r telemetry.Reading[float64]) Number {
-	return Number{quality(r.Quality), millis(r.At), r.Value}
+	return Number{Quality: quality(r.Quality), AtMS: millis(r.At), Value: r.Value}
 }
 
 func encode(p daemon.Publication) Snapshot {
@@ -60,7 +43,7 @@ func encode(p daemon.Publication) Snapshot {
 	return Snapshot{
 		Sequence: strconv.FormatUint(p.Sequence, 10), PublishedMS: millis(p.Published), Source: f.Source, AtMS: millis(f.At),
 		Health: string(f.Health), Grid: string(f.Grid), From: string(f.Change.From), To: string(f.Change.To),
-		Relay: Relay{quality(f.RelayClosed.Quality), millis(f.RelayClosed.At), f.RelayClosed.Value},
+		Relay: Relay{Quality: quality(f.RelayClosed.Quality), AtMS: millis(f.RelayClosed.At), Value: f.RelayClosed.Value},
 		Values: map[string]Number{
 			"LoadW":          number(f.LoadW),
 			"PhaseLoadW1":    number(f.PhaseLoadW[0]),

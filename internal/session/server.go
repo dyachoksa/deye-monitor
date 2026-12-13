@@ -11,15 +11,16 @@ import (
 	"github.com/godbus/dbus/v5/introspect"
 
 	"sdyachok.dev/deye-monitor/internal/daemon"
+	"sdyachok.dev/deye-monitor/internal/protocol"
 	"sdyachok.dev/deye-monitor/internal/simulator"
 )
 
 const (
-	Name                       = "dev.sdyachok.DeyeMonitor"
-	Path       dbus.ObjectPath = "/dev/sdyachok/DeyeMonitor"
-	Monitor                    = Name + ".Monitor1"
-	Simulation                 = Name + ".Simulation1"
-	updated                    = "SnapshotUpdated"
+	Name       = protocol.Name
+	Path       = protocol.Path
+	Monitor    = protocol.Monitor
+	Simulation = protocol.Simulation
+	updated    = protocol.Updated
 )
 
 var ErrOwned = errors.New(Name + " already has an owner")
