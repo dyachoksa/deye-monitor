@@ -3,7 +3,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -12,7 +11,6 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
-	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -23,6 +21,7 @@ import (
 	"sdyachok.dev/deye-monitor/internal/daemon"
 	"sdyachok.dev/deye-monitor/internal/session"
 	"sdyachok.dev/deye-monitor/internal/simulator"
+	"sdyachok.dev/deye-monitor/internal/testbus"
 )
 
 func TestDaemonHelper(t *testing.T) {
@@ -32,11 +31,11 @@ func TestDaemonHelper(t *testing.T) {
 }
 
 type privateBus struct {
-	t                *testing.T
-	ctx              context.Context
-	address, runtime string
-	process          *os.Process
+	*testbus.Bus
+	t *testing.T
 }
+
+func newBus(t *testing.T) *privateBus { return &privateBus{testbus.New(t), t} }
 
 func check(t *testing.T, err error) {
 	t.Helper()
@@ -45,31 +44,9 @@ func check(t *testing.T, err error) {
 	}
 }
 
-func newBus(t *testing.T) *privateBus {
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	t.Cleanup(cancel)
-	dir := t.TempDir()
-	b := &privateBus{t: t, ctx: ctx, runtime: "XDG_RUNTIME_DIR=" + dir}
-	cmd := exec.CommandContext(ctx, "dbus-daemon", "--session", "--address=unix:path="+dir+"/bus", "--nofork", "--print-address=1")
-	cmd.Env = append(os.Environ(), b.runtime)
-	cmd.Stderr = os.Stderr
-	out, err := cmd.StdoutPipe()
-	check(t, err)
-	check(t, cmd.Start())
-	b.process = cmd.Process
-	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
-	line, err := bufio.NewReader(out).ReadString('\n')
-	check(t, err)
-	b.address = strings.TrimSpace(line)
-	if !strings.HasPrefix(b.address, "unix:") {
-		t.Fatalf("unexpected private bus address %q", b.address)
-	}
-	return b
-}
-
 func (b *privateBus) start() *exec.Cmd {
-	cmd := exec.CommandContext(b.ctx, os.Args[0], "-test.run=^TestDaemonHelper$", "--", "--simulate", "reference", "--paused", "--interval", "1h")
-	cmd.Env = append(os.Environ(), b.runtime, "DBUS_SESSION_BUS_ADDRESS="+b.address, "DEYE_TEST_CHILD=1")
+	cmd := exec.CommandContext(b.Ctx, os.Args[0], "-test.run=^TestDaemonHelper$", "--", "--simulate", "reference", "--paused", "--interval", "1h")
+	cmd.Env = append(os.Environ(), b.Runtime, "DBUS_SESSION_BUS_ADDRESS="+b.Address, "DEYE_TEST_CHILD=1")
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	check(b.t, cmd.Start())
 	b.t.Cleanup(func() {
@@ -93,12 +70,12 @@ const updated = session.Monitor + ".SnapshotUpdated"
 const getSnapshot = session.Monitor + ".GetSnapshot"
 
 func (b *privateBus) client() *client {
-	conn, err := dbus.Connect(b.address, dbus.WithContext(b.ctx))
+	conn, err := dbus.Connect(b.Address, dbus.WithContext(b.Ctx))
 	check(b.t, err)
 	b.t.Cleanup(func() { _ = conn.Close() })
 	c := &client{privateBus: b, conn: conn, signals: make(chan *dbus.Signal, 32)}
 	conn.Signal(c.signals)
-	check(b.t, conn.AddMatchSignalContext(b.ctx, dbus.WithMatchSender("org.freedesktop.DBus"), dbus.WithMatchInterface("org.freedesktop.DBus"), dbus.WithMatchMember("NameOwnerChanged"), dbus.WithMatchArg(0, session.Name)))
+	check(b.t, conn.AddMatchSignalContext(b.Ctx, dbus.WithMatchSender("org.freedesktop.DBus"), dbus.WithMatchInterface("org.freedesktop.DBus"), dbus.WithMatchMember("NameOwnerChanged"), dbus.WithMatchArg(0, session.Name)))
 	return c
 }
 
@@ -116,7 +93,7 @@ func (c *client) next(name string) *dbus.Signal {
 			if s.Name == updated || s.Name == ownerChanged {
 				c.t.Fatalf("waiting for %s, got %+v", name, s)
 			}
-		case <-c.ctx.Done():
+		case <-c.Ctx.Done():
 			c.t.Fatal("timeout waiting for ", name)
 		}
 	}
@@ -133,11 +110,11 @@ func (c *client) owner(old string) string {
 
 func (c *client) subscribe(owner string) {
 	c.obj = c.conn.Object(owner, session.Path)
-	check(c.t, c.conn.AddMatchSignalContext(c.ctx, dbus.WithMatchSender(owner), dbus.WithMatchObjectPath(session.Path), dbus.WithMatchInterface(session.Monitor), dbus.WithMatchMember("SnapshotUpdated")))
+	check(c.t, c.conn.AddMatchSignalContext(c.Ctx, dbus.WithMatchSender(owner), dbus.WithMatchObjectPath(session.Path), dbus.WithMatchInterface(session.Monitor), dbus.WithMatchMember("SnapshotUpdated")))
 }
 
 func (c *client) sim(method string, args ...any) *dbus.Call {
-	return c.obj.CallWithContext(c.ctx, session.Simulation+"."+method, 0, args...)
+	return c.obj.CallWithContext(c.Ctx, session.Simulation+"."+method, 0, args...)
 }
 
 func (c *client) control(method string, args ...any) {
@@ -165,7 +142,7 @@ func (c *client) status(scenario, state string) {
 
 func (c *client) read() session.Snapshot {
 	var s session.Snapshot
-	check(c.t, c.obj.CallWithContext(c.ctx, getSnapshot, 0).Store(&s))
+	check(c.t, c.obj.CallWithContext(c.Ctx, getSnapshot, 0).Store(&s))
 	return s
 }
 
@@ -258,7 +235,7 @@ func TestReference(t *testing.T) {
 
 func (c *client) introspection() {
 	var text string
-	check(c.t, c.obj.CallWithContext(c.ctx, "org.freedesktop.DBus.Introspectable.Introspect", 0).Store(&text))
+	check(c.t, c.obj.CallWithContext(c.Ctx, "org.freedesktop.DBus.Introspectable.Introspect", 0).Store(&text))
 	var node introspect.Node
 	check(c.t, xml.Unmarshal([]byte(text), &node))
 	sig := dbus.SignatureOf(session.Snapshot{}).String()
@@ -311,14 +288,14 @@ func TestLifecycle(t *testing.T) {
 		t.Fatalf("expected competing daemon to exit unsuccessfully: %v", err)
 	}
 	var current string
-	check(t, a.conn.BusObject().CallWithContext(b.ctx, "org.freedesktop.DBus.GetNameOwner", 0, session.Name).Store(&current))
+	check(t, a.conn.BusObject().CallWithContext(b.Ctx, "org.freedesktop.DBus.GetNameOwner", 0, session.Name).Store(&current))
 	if current != owner {
 		t.Fatal("owner replaced")
 	}
 
 	// Subscribe before fetching. Either baseline is legal; a late reply must not roll back the update.
 	other.subscribe(owner)
-	pending := other.obj.GoWithContext(b.ctx, getSnapshot, 0, nil)
+	pending := other.obj.GoWithContext(b.Ctx, getSnapshot, 0, nil)
 	a.control("Step")
 	first := a.update(2)
 	if !reflect.DeepEqual(other.update(2), first) {
@@ -375,11 +352,11 @@ func TestLifecycle(t *testing.T) {
 
 func TestAutomaticPlayback(t *testing.T) {
 	b := newBus(t)
-	t.Setenv("DBUS_SESSION_BUS_ADDRESS", b.address)
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", b.Address)
 	c := b.client()
 	service, err := daemon.NewSimulation("partial", time.Millisecond, true)
 	check(t, err)
-	ctx, cancel := context.WithCancel(b.ctx)
+	ctx, cancel := context.WithCancel(b.Ctx)
 	result := make(chan error, 1)
 	go func() { result <- session.Serve(ctx, service) }()
 	defer cancel()
@@ -400,7 +377,7 @@ func TestAutomaticPlayback(t *testing.T) {
 	select {
 	case err := <-result:
 		check(t, err)
-	case <-b.ctx.Done():
+	case <-b.Ctx.Done():
 		t.Fatal("shutdown timeout")
 	}
 }
@@ -414,7 +391,7 @@ func TestConcurrentStepsAndBusLoss(t *testing.T) {
 	var calls []*dbus.Call
 	for range 5 {
 		for _, c := range []*client{a, other} {
-			calls = append(calls, c.obj.GoWithContext(b.ctx, session.Simulation+".Step", 0, nil))
+			calls = append(calls, c.obj.GoWithContext(b.Ctx, session.Simulation+".Step", 0, nil))
 		}
 	}
 	for _, call := range calls {
@@ -430,7 +407,7 @@ func TestConcurrentStepsAndBusLoss(t *testing.T) {
 	if other.read().Sequence != "11" {
 		t.Fatal("lost a step")
 	}
-	check(t, b.process.Kill())
+	check(t, b.Process.Kill())
 	if err := cmd.Wait(); err == nil || cmd.ProcessState.ExitCode() != 1 {
 		t.Fatalf("expected failure on bus loss: %v", err)
 	}
