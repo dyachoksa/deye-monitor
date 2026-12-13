@@ -1,0 +1,24 @@
+# Deye Monitor roadmap
+
+**Current stage — design and repository setup.** The first implementation milestone is 0.1.0. All versions below are planning targets. No release dates have been set.
+
+## Milestones
+
+| Target | Status | Scope | Ready when |
+| --- | --- | --- | --- |
+| 0.1.0 | Planned | Telemetry model and simulator | A repeatable scenario distinguishes zero import, outage, voltage recovery, relay closure and lost telemetry without hardware. |
+| 0.2.0 | Planned | Go daemon, session D-Bus and systemd user service | A client can receive a snapshot, follow updates and reconnect after a service restart. Polling stops cleanly on shutdown. |
+| 0.3.0 | Planned | Command-line client | The CLI displays current values, follows changes, explains unavailable data and controls simulation playback. |
+| 0.4.0 | Planned | GNOME Shell extension | The top bar and menu agree with the CLI on GNOME Shell 51.2. Simulation is visible and disabling the extension releases its resources. |
+| 0.5.0 | Planned | Read-only Modbus TCP adapter | The adapter decodes fixture data, handles partial reads and timeouts, and connects to the same processing path as the simulator. Live compatibility remains provisional. |
+| 0.6.0 | Planned | Notifications and preferences | Each confirmed transition produces at most one enabled alert. Lost communication cannot trigger an outage alert. Display changes leave polling uninterrupted. |
+| 0.7.0 | Planned | Hardware validation and reliability | Read-only observations confirm the logger protocol, load measurement, relay state, phase voltage and power directions on the target installation. Recovery after communication loss is documented. |
+| 1.0.0 | Planned | First stable release | Installation and upgrade steps are reproducible, supported hardware and limitations are documented, and the public interfaces and release checks are defined. |
+
+## Dependencies and progress
+
+The [reference scenario](deye-monitor-architecture.md#reference-scenario--outage-recovery-and-lost-telemetry) connects the simulator, daemon and client milestones. Work on notifications and preferences can proceed while hardware access is pending.
+
+The first hardware target is the Deye SUN-12K-SG05LP3-EU. Verify the logger protocol and port with an actual read before claiming compatibility. Keep unobserved operating states listed as open questions.
+
+Update a milestone when work starts, a dependency blocks it or its acceptance criteria are met. Link the relevant tests, change or release when marking work complete. Track release history separately in the changelog once releases begin.

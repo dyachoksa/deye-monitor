@@ -1,0 +1,92 @@
+# Deye Monitor architecture
+
+**Design proposal · 13 December 2026 · GNOME Shell 51.2**
+
+Deye Monitor answers two questions on the GNOME top bar. How much power is the load drawing right now? Is the inverter connected to the utility grid?
+
+One local service interprets measurements for both the desktop and the command line. This matters when the house draws power from a battery or solar panels. Grid import can fall to zero while the inverter remains connected. A logger can also stop responding while the grid is healthy. The design keeps load power, grid connection and data availability separate.
+
+## Scope
+
+The first release monitors one Deye SUN-12K-SG05LP3-EU through its Wi-Fi logger in a single user session. Hardware access is read-only. The service keeps the latest measurements in memory and works on the local network independently of Deye Cloud. Inverter control, historical storage and cloud synchronization are outside this release.
+
+The proposed repository contains the Go service, its built-in simulator, a Go command-line client and a GNOME Shell extension. Detailed package structure, protocol bindings and deployment steps belong to implementation planning.
+
+## Components and ownership
+
+| Component | Responsibility |
+| --- | --- |
+| **deye-monitord** | Runs as the systemd user service `deye-monitord.service`. Owns the active source, polling schedule, connection recovery, state evaluation and latest snapshot. |
+| **Inverter adapter** | Reads the logger. Translates device-specific addresses, scales and power directions into physical measurements. Reports partial reads and failures. |
+| **Simulator** | Supplies repeatable measurements and failures in place of the inverter adapter. Exposes playback controls through the service. |
+| **Session D-Bus** | Carries the current snapshot, subsequent updates and simulator controls between the service and its clients. |
+| **GNOME Shell extension** | Presents the top bar, details menu, preferences and desktop notifications using GJS. |
+| **deye-monitor** | The command-line client displays or follows snapshots, explains unavailable readings and controls scenario playback in simulation mode. |
+
+Only the service talks to the logger. Opening a menu, starting a second client or restarting the extension leaves the polling schedule unchanged. Either client can run without the other.
+
+## From measurement to display
+
+1. The service selects one source explicitly. The scheduler starts a read every five seconds by default, bounds the wait and prevents overlapping reads.
+2. The source returns measurements and their availability for that cycle. A successful read of one field never refreshes the timestamp of another.
+3. The service checks data quality, evaluates relay and phase readings together, and publishes a coherent snapshot. Each snapshot identifies the source, update sequence, measurement times, values, freshness, connection health and grid state.
+4. A client subscribes to updates before requesting the latest snapshot. It discards an older reply if a newer update arrives first. Clients render the same measurements and state without interpreting device registers.
+5. If the service disappears, clients show that it is unavailable. When it returns, they reset sequence tracking, subscribe again and establish a fresh baseline. A restart alone produces no grid alert.
+
+The service owns the logger address, port, Modbus unit identifier, inverter profile, source selection and polling interval. The extension stores presentation and notification preferences in GSettings and exposes them through a Libadwaita preferences window. Changing the display leaves acquisition uninterrupted.
+
+## Reading the top bar
+
+The default display combines a grid icon with total active load power in W or kW. Battery state of charge is optional. Icon shape and menu text convey state even without color. The details menu adds grid import or export, per-phase voltage, battery charge level and power direction, solar generation, source and measurement time.
+
+**Load power** means the total load visible to the inverter. Calling it whole-home consumption requires confirmation that the installation measures every relevant circuit. Grid exchange remains a separate value.
+
+**Grid connection** follows the grid relay. Input voltages help explain an open relay. The service uses fresh, consistent evidence and avoids guessing why the inverter disconnected.
+
+| Evidence | State shown to the user |
+| --- | --- |
+| Relay closed, with no conflicting evidence | Connected |
+| Relay open and voltage confirmed absent on all three input phases | Grid unavailable |
+| Relay open and voltage present on at least one phase | Voltage present, disconnected. Show any confirmed missing phase in the menu. |
+| Relay open and voltage evidence insufficient to determine grid availability | Disconnected, cause unknown |
+| Relay evidence missing or stale, or measurements contradictory | Connection unknown |
+
+The voltage criteria and relay interpretation depend on the verified device profile. A reading of zero grid import alone never establishes an outage.
+
+### Freshness and notifications
+
+The proposed starting values are a five-second polling interval, a freshness limit of three missed intervals and two consecutive consistent measurements to confirm a transition for notification purposes. These values can be tuned after observing the logger.
+
+- **Partial data.** If battery telemetry expires, the extension can still display fresh load power. A stale value becomes a dash on the panel. The menu may retain the last known value with its age and a stale label.
+- **Lost telemetry.** The service increases the delay between failed attempts and resumes normal polling on recovery. Data continues to age during retries. The extension reports communication loss separately from a power outage.
+- **Recovery and resume.** After a gap or system sleep, clients wait for fresh evidence. The first valid snapshot establishes a baseline. The service cannot determine which transitions occurred during the gap.
+- **Alerts.** The service confirms transitions. The extension alone sends desktop notifications, once per confirmed transition. Voltage returning and the relay closing are separate events.
+
+## Simulation as a first-class source
+
+The simulator supplies phase voltages, relay position, power flows, battery state and read failures. The same scheduler, state evaluator, snapshot publisher and clients process both sources. A scenario specifies observations over time. The service derives the status that users see.
+
+Simulation requires explicit selection. The service opens no logger connection in this mode. A hardware failure never starts simulation. Both clients visibly mark simulated readings **SIM**. Desktop alerts are disabled by default in simulation. When enabled for testing, every alert carries the same marker.
+
+Through the service, `deye-monitor` can select, pause, step through and replay a scenario. Pausing freezes scenario time, including simulated data aging. A simulated connection failure lets time advance so the normal freshness rules take effect. Replaying a scenario resets the baseline and pending transitions.
+
+### Reference scenario — outage, recovery and lost telemetry
+
+| Stage | Simulated observations | Expected client behavior |
+| --- | --- | --- |
+| 1. Local supply | Load is 1.2 kW, grid import is zero and the relay is closed. | Show 1.2 kW and connected. |
+| 2. Outage | All three input voltages disappear, the relay opens and the battery supplies the load. | Keep load visible. Report grid loss once confirmed. |
+| 3. Voltage returns | Input voltages recover while the relay remains open. | Show voltage present and disconnected. Withhold the connection alert. |
+| 4. Reconnection | The relay closes and readings remain consistent. | Show connected. Send one reconnection alert if test alerts are enabled. |
+| 5. Logger stops responding | No further measurements arrive while scenario time advances. | Expire stale values and show lost telemetry. Do not report a second outage. |
+| 6. Logger responds again | Fresh readings show the relay closed. | Restore live values and establish a baseline without a spurious grid transition. |
+
+Additional scenarios cover phase loss, a missing battery reading, a short read failure, battery charging and discharge, low charge, and changing solar output. Restarting the service during playback also exercises client reconnection independently of logger failures.
+
+## Hardware validation boundary
+
+The reported logger firmware is DYDA_WiBLE_1.6.2. A firmware update was requested on 12 December 2026. Local Modbus TCP on port 502 is a candidate based on [community reports for this firmware family](https://github.com/davidrapan/ha-solarman/discussions/1159). Support on the target logger remains unverified.
+
+Before relying on live readings, confirm the protocol and unit identifier with a successful read. Compare load power, units and flow directions against the inverter display. Verify relay and phase readings during naturally observed operating states and confirm which loads the installation measures. Keep unverified states explicitly unknown.
+
+Simulation can validate the behavior of the service and both clients before hardware access is available. Only comparison with the installed inverter can validate the register mapping and the meaning of its measurements.
