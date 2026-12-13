@@ -6,7 +6,7 @@ Deye Monitor answers two questions on the GNOME top bar. How much power is the l
 
 One local service interprets measurements for both the desktop and the command line. This matters when the house draws power from a battery or solar panels. Grid import can fall to zero while the inverter remains connected. A logger can also stop responding while the grid is healthy. The design keeps load power, grid connection and data availability separate.
 
-**Implementation status:** The [0.1.0 foundation](plans/0.1.0-foundation-and-simulator.md) implements the shared telemetry processor and [simulator](simulator.md). Service scheduling, D-Bus publication, clients and hardware access below are design targets, not available features.
+**Implementation status:** The [0.1.0 foundation](plans/0.1.0-foundation-and-simulator.md) implements the shared telemetry processor and [simulator](simulator.md). The [0.2.0 daemon](daemon.md) owns playback and publishes snapshots on the [session bus](dbus-api.md). Its systemd user unit requires explicit configuration. Clients and hardware access below are still design targets.
 
 ## Scope
 
@@ -35,7 +35,9 @@ Only the service talks to the logger. Opening a menu, starting a second client o
 4. A client subscribes to updates before requesting the latest snapshot. It discards an older reply if a newer update arrives first. Clients render the same measurements and state without interpreting device registers.
 5. If the service disappears, clients show that it is unavailable. When it returns, they reset sequence tracking, subscribe again and establish a fresh baseline. A restart alone produces no grid alert.
 
-The service owns the logger address, port, Modbus unit identifier, inverter profile, source selection and polling interval. The extension stores presentation and notification preferences in GSettings and exposes them through a Libadwaita preferences window. Changing the display leaves acquisition uninterrupted.
+The daemon owns one player including its processor and virtual clock. The initial and reset publications contain no measurements. Paused or completed playback does not age data. The service sequence survives scenario changes, independent of the processor sequence. A unique D-Bus owner scopes that sequence; clients must invalidate old subscriptions and in-flight replies on replacement. The timer waits one interval after work rather than queuing missed reads. Only wall-clock polling backs off; simulated failures consume frames on schedule.
+
+For future hardware monitoring, the service owns the logger address, port, Modbus unit identifier, inverter profile, source selection and polling interval. The extension stores presentation and notification preferences in GSettings and exposes them through a Libadwaita preferences window. Changing the display leaves acquisition uninterrupted.
 
 ## Reading the top bar
 

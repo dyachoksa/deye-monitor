@@ -4,17 +4,19 @@ Start with the [architecture](docs/deye-monitor-architecture.md) and [roadmap](d
 
 ## Build and verify
 
-Use Go 1.27.5 or newer. The module uses only the standard library. On Linux, the race detector also needs a supported architecture, cgo and a C compiler. GNU Make is optional. From the repository root, run `make` for help. A typical workflow is:
+Use Go 1.27.5 or newer. The [daemon plan](docs/plans/0.2.0-daemon-and-dbus.md) explains the session transport dependency (`godbus/dbus/v5`, plus indirect `x/sys`). The initial Go module download may need network access. On Linux, the race detector also needs a supported architecture, cgo and a C compiler. GNU Make is optional. From the repository root, run `make` for help. A typical workflow is:
 
 ```sh
 make fmt            # Format Go files in place
 make check          # Non-mutating formatting check, vet and tests
+make build          # Includes .build/deye-monitord
 make test-race
+make test-integration # Requires dbus-daemon and local Unix sockets
 make coverage-html  # Print coverage and write .build/coverage.html
 make sim SCENARIO=outage
 ```
 
-`make coverage` generates `.build/coverage.out` and prints function coverage without generating HTML. `make clean` removes both coverage files. `make lint` requires a separately installed `golangci-lint` and is not part of `make check`. Override `GO`, `GOFMT` or `GOLANGCI_LINT` to select a different executable.
+`make coverage` generates `.build/coverage.out` and prints function coverage without generating HTML. `make clean` removes the generated coverage files and the daemon executable. Default tests and coverage exclude the `integration` build tag. Run [private-bus tests](docs/daemon.md#verify-without-a-desktop-or-inverter) separately for service changes; the test harness starts its own buses and does not need a desktop session. `make lint` requires a separately installed `golangci-lint` and is not part of `make check`. Override `GO`, `GOFMT` or `GOLANGCI_LINT` to select a different executable.
 
 Without Make, use the Go tools directly:
 
@@ -23,10 +25,14 @@ gofmt -l .
 go build ./...
 go test ./...
 go test -race ./...
+go test -race -tags=integration -count=1 -timeout=90s ./...
 go vet ./...
 mkdir -p .build
 go test -coverprofile=.build/coverage.out ./...
 go tool cover -func=.build/coverage.out
+# Include the private-bus path and count only project packages:
+go test -tags=integration -count=1 -timeout=90s -coverpkg=sdyachok.dev/deye-monitor/... -coverprofile=.build/all.out ./...
+go tool cover -func=.build/all.out
 go run ./tools/sim reference
 ```
 

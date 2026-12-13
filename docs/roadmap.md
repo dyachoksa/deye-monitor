@@ -1,13 +1,13 @@
 # Deye Monitor roadmap
 
-**Current stage — 0.1.0 foundation implemented.** The next target is 0.2.0. Milestone completion is separate from publication; no release dates have been set.
+**Current stage — 0.2.0 background service implemented.** The next target is the 0.3.0 command-line client. Milestone completion is separate from publication; no release dates have been set.
 
 ## Milestones
 
 | Target | Status | Scope | Ready when |
 | --- | --- | --- | --- |
 | 0.1.0 | Complete | Telemetry model and simulator | A repeatable scenario distinguishes zero import, outage, voltage recovery, relay closure and lost telemetry without hardware. |
-| 0.2.0 | Planned | Go daemon, session D-Bus and systemd user service | A client can receive a snapshot, follow updates and reconnect after a service restart. Polling stops cleanly on shutdown. |
+| 0.2.0 | Complete | Go daemon, session D-Bus and systemd user service | A client can receive a snapshot, follow updates and reconnect after a service restart. Polling stops cleanly on shutdown. |
 | 0.3.0 | Planned | Command-line client | The CLI displays current values, follows changes, explains unavailable data and controls simulation playback. |
 | 0.4.0 | Planned | GNOME Shell extension | The top bar and menu agree with the CLI on GNOME Shell 51.2. Simulation is visible and disabling the extension releases its resources. |
 | 0.5.0 | Planned | Read-only Modbus TCP adapter | The adapter decodes fixture data, handles partial reads and timeouts, and connects to the same processing path as the simulator. Live compatibility remains provisional. |
@@ -18,6 +18,8 @@
 ## Dependencies and progress
 
 The [0.1.0 reference test](../internal/simulator/player_test.go) verifies all six stages, transition timing, recovery without a false outage and identical replay. [Processor tests](../internal/telemetry/processor_test.go) cover partial, contradictory and expired evidence. See the [simulator guide](simulator.md) to reproduce these results offline.
+
+The [0.2.0 daemon](daemon.md) exposes [Monitor1 and Simulation1](dbus-api.md). [Private-bus tests](../cmd/deye-monitord/integration_test.go) verify the 14-frame reference, concurrent clients, shutdown, owner loss and reconnection. [Daemon tests](../internal/daemon/service_test.go) cover virtual playback, retry aging and cancellation. The [user unit](../systemd/deye-monitord.service) requires explicit configuration. No physical source is selectable.
 
 The [reference scenario](deye-monitor-architecture.md#reference-scenario--outage-recovery-and-lost-telemetry) connects the simulator, daemon and client milestones. Work on notifications and preferences can proceed while hardware access is pending.
 

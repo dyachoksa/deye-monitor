@@ -13,6 +13,7 @@ Use the [architecture](deye-monitor-architecture.md) for component boundaries an
 
 Use idiomatic Go. Follow `.editorconfig` for editor defaults; `gofmt` is authoritative for Go. Run `make check` (formatting check, vet and tests) and `make test-race` from the module root, or use the [equivalent Go commands](../CONTRIBUTING.md#build-and-verify). Keep `make check` independent of optional tools. `make lint` runs a separately installed `golangci-lint`.
 
+- Keep [Monitor1 and Simulation1](dbus-api.md) signatures, introspection and wire tests synchronized. Treat field order and enum strings as client contracts. Run `make test-integration` and `go test -race -tags=integration -count=1 -timeout=90s ./...` for service changes. Use only private buses and temporary runtime directories in tests.
 - Give network operations a deadline. Prevent overlapping reads and stop retries when the service shuts down.
 - Propagate errors with enough context to distinguish a transport failure, an invalid measurement and an unsupported field. Avoid logging the same failure at every layer.
 - Use structured logs for source changes, state transitions and recovery. Keep routine polling quiet.
