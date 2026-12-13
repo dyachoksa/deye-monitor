@@ -6,6 +6,7 @@ export SCENARIO
 
 .DEFAULT_GOAL := help
 .PHONY: help build fmt fmt-check vet lint test test-race coverage coverage-html check sim sim-list daemon cli test-integration test-integration-race clean
+.PHONY: check-extension test-extension test-extension-integration review-shell
 
 help: ## Show available development commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  make %-16s %s\n", $$1, $$2}' Makefile
@@ -26,6 +27,20 @@ test-integration: ## Include daemon and client tests on private session buses
 
 test-integration-race: ## Include private-bus tests under the race detector
 	$(GO) test -race -tags=integration -count=1 -timeout=90s ./...
+
+check-extension: test-extension test-extension-integration ## Run both headless extension suites (not Shell)
+
+test-extension: ## Check metadata, decoding, presentation and lifecycle with GJS
+	@command -v gjs >/dev/null || { echo 'Install GJS to test the extension.' >&2; exit 1; }
+	GIO_USE_VFS=local DBUS_SESSION_BUS_ADDRESS= gjs -m tests/extension/unit.js
+
+test-extension-integration: ## Compare GJS with the CLI on private buses
+	$(GO) test -tags=integration,extension -count=1 -timeout=90s ./tests/extension
+
+review-shell: build ## Exercise isolated Shell 51.2 with Bubblewrap; inspect .build captures
+	bash tests/shell/review.sh dark
+	bash tests/shell/review.sh light
+	bash tests/shell/review.sh contrast
 
 fmt: ## Format Go sources in place
 	$(GOFMT) -w .
