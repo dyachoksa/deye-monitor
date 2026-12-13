@@ -1,12 +1,12 @@
 # Deye Monitor roadmap
 
-**Current stage — design and repository setup.** The first implementation milestone is 0.1.0. All versions below are planning targets. No release dates have been set.
+**Current stage — 0.1.0 foundation implemented.** The next target is 0.2.0. Milestone completion is separate from publication; no release dates have been set.
 
 ## Milestones
 
 | Target | Status | Scope | Ready when |
 | --- | --- | --- | --- |
-| 0.1.0 | Planned | Telemetry model and simulator | A repeatable scenario distinguishes zero import, outage, voltage recovery, relay closure and lost telemetry without hardware. |
+| 0.1.0 | Complete | Telemetry model and simulator | A repeatable scenario distinguishes zero import, outage, voltage recovery, relay closure and lost telemetry without hardware. |
 | 0.2.0 | Planned | Go daemon, session D-Bus and systemd user service | A client can receive a snapshot, follow updates and reconnect after a service restart. Polling stops cleanly on shutdown. |
 | 0.3.0 | Planned | Command-line client | The CLI displays current values, follows changes, explains unavailable data and controls simulation playback. |
 | 0.4.0 | Planned | GNOME Shell extension | The top bar and menu agree with the CLI on GNOME Shell 51.2. Simulation is visible and disabling the extension releases its resources. |
@@ -16,6 +16,8 @@
 | 1.0.0 | Planned | First stable release | Installation and upgrade steps are reproducible, supported hardware and limitations are documented, and the public interfaces and release checks are defined. |
 
 ## Dependencies and progress
+
+The [0.1.0 reference test](../internal/simulator/player_test.go) verifies all six stages, transition timing, recovery without a false outage and identical replay. [Processor tests](../internal/telemetry/processor_test.go) cover partial, contradictory and expired evidence. See the [simulator guide](simulator.md) to reproduce these results offline.
 
 The [reference scenario](deye-monitor-architecture.md#reference-scenario--outage-recovery-and-lost-telemetry) connects the simulator, daemon and client milestones. Work on notifications and preferences can proceed while hardware access is pending.
 

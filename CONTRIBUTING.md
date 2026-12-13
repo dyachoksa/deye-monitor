@@ -1,6 +1,36 @@
 # Contributing to Deye Monitor
 
-Start with the [architecture](docs/deye-monitor-architecture.md) and [roadmap](docs/roadmap.md). The repository currently contains the design and project conventions. Build and test commands will arrive with the components they exercise.
+Start with the [architecture](docs/deye-monitor-architecture.md) and [roadmap](docs/roadmap.md). The [foundation plan](docs/plans/0.1.0-foundation-and-simulator.md) explains the Go module and package boundaries.
+
+## Build and verify
+
+Use Go 1.27.5 or newer. The module uses only the standard library. On Linux, the race detector also needs a supported architecture, cgo and a C compiler. GNU Make is optional. From the repository root, run `make` for help. A typical workflow is:
+
+```sh
+make fmt            # Format Go files in place
+make check          # Non-mutating formatting check, vet and tests
+make test-race
+make coverage-html  # Print coverage and write .build/coverage.html
+make sim SCENARIO=outage
+```
+
+`make coverage` generates `.build/coverage.out` and prints function coverage without generating HTML. `make clean` removes both coverage files. `make lint` requires a separately installed `golangci-lint` and is not part of `make check`. Override `GO`, `GOFMT` or `GOLANGCI_LINT` to select a different executable.
+
+Without Make, use the Go tools directly:
+
+```sh
+gofmt -l .
+go build ./...
+go test ./...
+go test -race ./...
+go vet ./...
+mkdir -p .build
+go test -coverprofile=.build/coverage.out ./...
+go tool cover -func=.build/coverage.out
+go run ./tools/sim reference
+```
+
+`gofmt -l` should print nothing. Use `gofmt -w` on changed Go files. No golangci-lint version or configuration has been selected. Tests use a controlled clock and require no hardware or network. See the [simulator guide](docs/simulator.md) for focused checks.
 
 ## Propose a change
 

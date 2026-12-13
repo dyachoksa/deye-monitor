@@ -6,6 +6,8 @@ Deye Monitor answers two questions on the GNOME top bar. How much power is the l
 
 One local service interprets measurements for both the desktop and the command line. This matters when the house draws power from a battery or solar panels. Grid import can fall to zero while the inverter remains connected. A logger can also stop responding while the grid is healthy. The design keeps load power, grid connection and data availability separate.
 
+**Implementation status:** The [0.1.0 foundation](plans/0.1.0-foundation-and-simulator.md) implements the shared telemetry processor and [simulator](simulator.md). Service scheduling, D-Bus publication, clients and hardware access below are design targets, not available features.
+
 ## Scope
 
 The first release monitors one Deye SUN-12K-SG05LP3-EU through its Wi-Fi logger in a single user session. Hardware access is read-only. The service keeps the latest measurements in memory and works on the local network independently of Deye Cloud. Inverter control, historical storage and cloud synchronization are outside this release.

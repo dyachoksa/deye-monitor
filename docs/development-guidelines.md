@@ -11,7 +11,7 @@ Use the [architecture](deye-monitor-architecture.md) for component boundaries an
 
 ## Go service and CLI
 
-Use idiomatic Go and format Go files with `gofmt`. Once the Go module exists, run `go test ./...` and `go vet ./...` from the module root. Use `golangci-lint run` with the project's selected tool version once configured.
+Use idiomatic Go. Follow `.editorconfig` for editor defaults; `gofmt` is authoritative for Go. Run `make check` (formatting check, vet and tests) and `make test-race` from the module root, or use the [equivalent Go commands](../CONTRIBUTING.md#build-and-verify). Keep `make check` independent of optional tools. `make lint` runs a separately installed `golangci-lint`.
 
 - Give network operations a deadline. Prevent overlapping reads and stop retries when the service shuts down.
 - Propagate errors with enough context to distinguish a transport failure, an invalid measurement and an unsupported field. Avoid logging the same failure at every layer.
