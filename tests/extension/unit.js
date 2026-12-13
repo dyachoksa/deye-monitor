@@ -1,0 +1,259 @@
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+
+import {Monitor} from '../../extension/monitor.js';
+import {Presenter} from '../../extension/presentation.js';
+import {Stream} from '../../extension/snapshot.js';
+
+function equal(actual, expected) {
+    if (actual !== expected)
+        throw new Error(`Expected ${expected}, got ${actual}`);
+}
+
+function rejects(fn) {
+    try {
+        fn();
+    } catch {
+        return;
+    }
+    throw new Error('Expected rejection');
+}
+
+const metadata = JSON.parse(new TextDecoder().decode(GLib.file_get_contents('extension/metadata.json')[1]));
+equal(metadata.uuid, 'deye-monitor@sdyachok.dev');
+equal(metadata['shell-version'].join(','), '51');
+equal(metadata['gettext-domain'], 'deye-monitor');
+for (const key of ['name', 'description'])
+    equal(Boolean(metadata[key]?.trim()), true);
+
+const signature = '((sxsxssssa{s(sxd)}(sxb)))';
+function body(seq, {source = 'SIM:test', at = 0, health = 'online', grid = 'connected',
+    values = {LoadW: ['valid', 0, 0]}, relay = ['valid', 0, false]} = {}) {
+    return new GLib.Variant(signature, [[seq, 1234567890123, source, at, health, grid,
+        'connected', 'grid unavailable', values, relay]]);
+}
+
+const stream = new Stream();
+for (const bad of ['', '0', '01', '-1', '+1', '1.0', '1e2', ' 1', '1\n', '1x', '0x20',
+    '18446744073709551616', '9'.repeat(200)])
+    rejects(() => stream.accept(body(bad)));
+for (const wrong of [null, body('1').get_child_value(0), new GLib.Variant('(s)', ['1']),
+    new GLib.Variant('((sxsxssssa{s(sxd)}(sxd)))', [['1', 1, 'x', 0, 'online', 'connected', '', '', {}, ['valid', 0, 1]]]),
+    body('1', {health: 'future'}), body('1', {at: -2}), body('1', {source: ''})])
+    rejects(() => stream.accept(wrong));
+for (const seq of ['9', '10', '9007199254740992', '9007199254740993', '18446744073709551615']) {
+    equal(stream.accept(body(seq)).sequence, seq);
+    equal(stream.accept(body(seq)), null);
+    equal(stream.accept(body('8')), null);
+}
+
+const presenter = new Presenter(s => s, 'en-US');
+function view(options) {
+    const snapshot = new Stream().accept(body('1', options));
+    return presenter.view({state: 'snapshot', owner: ':1.1', snapshot});
+}
+const zero = view();
+equal(zero.fields.RelayClosed.current, false);
+equal(zero.fields.RelayClosed.text, 'Open');
+equal(zero.fields.LoadW.age, 0);
+equal(zero.panel, '0 W');
+equal(zero.fields.GridHz.current, null);
+equal(zero.fields.GridHz.observed, null);
+equal(zero.sim, true);
+equal(view({source: 'fixture'}).sim, false);
+const empty = {health: '', at: -1, grid: 'unknown', values: {}, relay: ['unavailable', -1, true]};
+equal(view(empty).status, 'Waiting for data');
+equal(view(empty).panel, '—');
+equal(view(empty).sim, true);
+equal(view(empty).time, '—');
+const icons = new Set();
+for (const [grid, text] of [['connected', 'Connected'], ['grid unavailable', 'Grid unavailable'],
+    ['voltage present, disconnected', 'Voltage present, disconnected'],
+    ['disconnected, cause unknown', 'Disconnected, cause unknown'], ['unknown', 'Connection unknown']]) {
+    const v = view({grid});
+    equal(v.gridText, text);
+    equal(v.accessible.includes(text), true);
+    icons.add(v.icon);
+}
+equal(icons.size, 5);
+equal(view({grid: 'future'}).gridText, 'Connection unknown');
+for (const state of ['absent', 'bus', 'connecting', 'retry', 'incompatible']) {
+    const v = presenter.view({state});
+    equal(v.sim, false);
+    equal(v.panel, '—');
+    equal(Boolean(v.message), true);
+}
+const partial = {at: 20000, values: {
+    LoadW: ['valid', 0, 1200], BatteryPercent: ['stale', 0, 65], GridV1: ['valid', 19000, 230],
+    SolarW: ['invalid', 0, 999], BatteryV: ['future', 0, 999], GridV2: ['valid', -1, 99],
+    GridHz: ['valid', 0, NaN], BatteryA: ['valid', 20000, -5], Extra: ['valid', 0, 1],
+}, relay: ['invalid', 0, true]};
+const v = view(partial);
+equal(v.warning, 'partial');
+equal(v.panel, '1.2 kW');
+equal(v.fields.LoadW.text, '1,200 W · retained 20 s');
+equal(v.fields.GridV1.age, 1000);
+equal(v.fields.BatteryPercent.text, 'Expired');
+equal(v.fields.BatteryPercent.current, null);
+equal(v.fields.BatteryA.text, '-5 A');
+equal(v.fields.Extra, undefined);
+for (const key of ['GridV2', 'GridHz', 'SolarW', 'BatteryV', 'RelayClosed'])
+    equal(v.fields[key].value, null);
+equal(JSON.stringify(view(partial)), JSON.stringify(v));
+const lost = view({...partial, health: 'communication lost'});
+equal(lost.warning, 'lost');
+equal(lost.sim, true);
+equal(lost.load, 1200);
+equal(lost.gridText, 'Connected');
+const expired = view({values: {LoadW: ['stale', 0, 1200], BatteryA: ['valid', 0, 5], BatteryPercent: ['valid', 0, 9]}});
+equal(expired.panel, '—');
+equal(expired.fields.BatteryA.text, '+5 A');
+equal(expired.fields.BatteryPercent.text, '9%');
+equal(presenter.power(999), '999 W');
+equal(presenter.power(1000), '1.0 kW');
+equal(presenter.power(0.1), '0.1 W');
+equal(presenter.power(0.0001) !== '0 W', true);
+equal(new Presenter(s => s, 'de-DE').power(1200), '1,2 kW');
+print('Metadata, wire, ordering and presentation passed');
+
+// Keep callbacks after cancellation so the test can deliberately deliver them late.
+class Bus {
+    closed = false;
+    subscriptions = 0;
+    is_closed() { return this.closed; }
+    close() { this.closed = true; }
+    connect(_event, fn) { this.lost = fn; return 1; }
+    disconnect(id) { equal(id, 1); this.lost = null; }
+
+    signal_subscribe(owner, iface, member, path, arg, flags, fn) {
+        if (this.fail)
+            return 0;
+        equal(++this.subscriptions, 1);
+        equal(member, 'SnapshotUpdated');
+        this.owner = owner;
+        this.signal = data => fn(this, owner, path, iface, member, data);
+        return 2;
+    }
+
+    signal_unsubscribe(id) {
+        equal(id, 2);
+        equal(--this.subscriptions, 0);
+    }
+
+    call(owner, path, iface, method, args, type, flags, timeout, cancel, fn) {
+        equal(this.subscriptions, 1);
+        equal(owner, this.owner);
+        equal(method, 'GetSnapshot');
+        equal(flags, Gio.DBusCallFlags.NO_AUTO_START);
+        equal(timeout > 0 && timeout <= 5000, true);
+        this.cancel = cancel;
+        this.reply = data => fn(this, data);
+    }
+
+    call_finish(result) {
+        if (result instanceof Error)
+            throw result;
+        return result;
+    }
+}
+
+const transport = {
+    watches: 0,
+    open(cancel, ready) { this.cancel = cancel; this.ready = ready; },
+    watch(bus, appear, vanish) {
+        equal(++this.watches, 1);
+        bus.appear = appear;
+        bus.vanish = vanish;
+        return 3;
+    },
+    unwatch(id) { equal(id, 3); equal(--this.watches, 0); },
+};
+const events = [];
+const monitor = new Monitor(e => events.push(e.snapshot?.sequence ?? e.state), transport);
+function stop() {
+    const timer = monitor._timer;
+    monitor.stop();
+    monitor.stop();
+    equal(transport.watches, 0);
+    equal(monitor._connection, null);
+    equal(monitor._timer, 0);
+    if (timer)
+        equal(GLib.MainContext.default().find_source_by_id(timer), null);
+}
+monitor.start();
+const late = transport.ready;
+stop();
+equal(transport.cancel.is_cancelled(), true);
+monitor.start();
+const obsolete = new Bus();
+late(obsolete);
+equal(obsolete.closed, true);
+transport.ready(null);
+equal(events.at(-1), 'bus');
+equal(Boolean(monitor._timer), true);
+stop();
+for (let i = 0; i < 10; i++) {
+    monitor.start();
+    monitor.start();
+    const bus = new Bus();
+    transport.ready(bus);
+    bus.vanish();
+    equal(events.at(-1), 'absent');
+    bus.appear(':1.1');
+    const start = events.length;
+    bus.signal(body('10'));
+    bus.reply(i % 2 ? body('9') : new Error('timeout'));
+    bus.signal(body('10'));
+    bus.signal(body('11', empty));
+    bus.signal(body('12'));
+    equal(events.slice(start).join(','), '10,11,12');
+    bus.appear(':1.2');
+    const {reply, signal, cancel} = bus;
+    bus.vanish();
+    equal(cancel.is_cancelled(), true);
+    bus.appear(':1.3');
+    bus.reply(body('1'));
+    const count = events.length;
+    signal(body('30'));
+    reply(new Error('late'));
+    reply(body('20'));
+    equal(events.length, count);
+    bus.signal(body('2'));
+    equal(events.at(-1), '2');
+    bus.appear(':1.4');
+    stop();
+    equal(bus.cancel.is_cancelled(), true);
+    equal(bus.closed, true);
+    equal(bus.lost, null);
+    equal(bus.subscriptions, 0);
+    const end = events.length;
+    bus.reply(body('88'));
+    bus.signal(body('89'));
+    bus.appear(':1.1');
+    bus.vanish();
+    equal(events.length, end);
+}
+for (const failure of ['subscription', 'timeout', 'disconnect', 'malformed']) {
+    monitor.start();
+    const bus = new Bus();
+    transport.ready(bus);
+    bus.fail = failure === 'subscription';
+    bus.appear(':1.1');
+    if (failure === 'timeout')
+        bus.reply(new Error('timed out'));
+    if (failure === 'malformed') {
+        bus.reply(body('00'));
+        equal(events.at(-1), 'incompatible');
+        bus.signal(body('1'));
+        equal(events.at(-1), '1');
+    } else {
+        if (failure === 'disconnect')
+            bus.lost();
+        equal(events.at(-1), failure === 'disconnect' ? 'bus' : 'retry');
+        equal(Boolean(monitor._timer), true);
+    }
+    stop();
+    equal(bus.subscriptions, 0);
+    equal(bus.closed, true);
+}
+print('Cancellation, retries, owner replacement and repeated lifetimes passed');
