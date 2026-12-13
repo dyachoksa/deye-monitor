@@ -1,0 +1,94 @@
+// Test extension staged only inside review.sh's private virtual compositor.
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Shell from 'gi://Shell';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+const uuid = 'deye-monitor@sdyachok.dev';
+
+export default class Probe extends Extension {
+    enable() {
+        if (GLib.getenv('DEYE_ISOLATED_REVIEW') !== '1' || GLib.getenv('HOME') !== '/tmp/home')
+            throw new Error('Use tests/shell/review.sh');
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+            if (GLib.file_test('/tmp/request', GLib.FileTest.EXISTS)) {
+                const message = new TextDecoder().decode(GLib.file_get_contents('/tmp/request')[1]);
+                const [action, sequence] = message.trim().split(' ');
+                if (this._ready(action, sequence)) {
+                    GLib.unlink('/tmp/request');
+                    this._run(action).catch(logError);
+                }
+            }
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _ready(action, sequence) {
+        const button = Main.panel.statusArea[uuid];
+        if (action.startsWith('off'))
+            return !button;
+        if (!button)
+            return false;
+        if (action === 'absent' || action === 'gone')
+            return button.accessible_name.includes('service unavailable');
+        if (!sequence)
+            return true;
+        const monitor = Main.extensionManager.lookup(uuid).stateObj._monitor;
+        const link = monitor?._connection;
+        if (link?.owner?.stream.last !== BigInt(sequence) || !button.accessible_name.includes('SIM:'))
+            return false;
+        if (action === 'bottom' || action === 'top') {
+            const adjustment = global.stage.key_focus?.vadjustment;
+            if (!adjustment)
+                return false;
+            const {value, lower, upper, page_size: page} = adjustment;
+            const target = action === 'top' ? lower : Math.max(lower, upper - page);
+            if (Math.abs(value - target) > 1)
+                return false;
+        }
+        GLib.file_set_contents('/tmp/connection', link.bus.get_unique_name());
+        const open = !['closed', 'startup'].includes(action) && !action.startsWith('on');
+        return button.menu.isOpen === open;
+    }
+
+    async _run(action) {
+        const button = Main.panel.statusArea[uuid];
+        if (action === 'hide') {
+            Main.overview.hide();
+        } else if (action === 'open') {
+            button.menu.open(false);
+        } else if (action === 'focus') {
+            button.grab_key_focus();
+        } else if (action.startsWith('key:')) {
+            const seat = global.stage.context.get_backend().get_default_seat();
+            this._keyboard ??= seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+            const key = Clutter[`KEY_${action.slice(4)}`];
+            for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED])
+                this._keyboard.notify_keyval(GLib.get_monotonic_time(), key, state);
+        } else {
+            // A new icon name can precede its texture by a paint cycle.
+            for (let i = 0; i < 2; i++) {
+                await new Promise(resolve => {
+                    const id = global.stage.connect('after-paint', () => {
+                        global.stage.disconnect(id);
+                        resolve();
+                    });
+                    global.stage.queue_redraw();
+                });
+            }
+            const file = Gio.File.new_for_path(`/out/${action}.png`);
+            const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
+            await new Shell.Screenshot().screenshot(false, stream);
+            stream.close(null);
+            console.log('Deye review', action, button?.accessible_name, button?.menu.isOpen);
+        }
+        GLib.file_set_contents('/tmp/done', action);
+    }
+
+    disable() {
+        GLib.Source.remove(this._timer);
+        this._keyboard = null;
+    }
+}
