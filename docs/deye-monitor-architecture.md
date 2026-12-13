@@ -6,13 +6,13 @@ Deye Monitor answers two questions on the GNOME top bar. How much power is the l
 
 One local service interprets measurements for both the desktop and the command line. This matters when the house draws power from a battery or solar panels. Grid import can fall to zero while the inverter remains connected. A logger can also stop responding while the grid is healthy. The design keeps load power, grid connection and data availability separate.
 
-**Implementation status:** The [0.1.0 foundation](plans/0.1.0-foundation-and-simulator.md) implements the shared telemetry processor and [simulator](simulator.md). The [0.2.0 daemon](daemon.md) owns playback and publishes snapshots on the [session bus](dbus-api.md). Its systemd user unit requires explicit configuration. The [0.3.0 command-line client](cli.md) consumes those snapshots. GNOME Shell and hardware access below are still design targets.
+**Implementation status:** The [0.1.0 foundation](plans/0.1.0-foundation-and-simulator.md) implements the shared telemetry processor and [simulator](simulator.md). The [0.2.0 daemon](daemon.md) owns playback and publishes snapshots on the [session bus](dbus-api.md). Its systemd user unit requires explicit configuration. The [0.3.0 command-line client](cli.md) consumes those snapshots. The [0.4.0 GNOME Shell extension](gnome-shell-extension.md) presents them in the panel and menu. Hardware access, alerts and preferences below are still design targets.
 
 ## Scope
 
 The first release monitors one Deye SUN-12K-SG05LP3-EU through its Wi-Fi logger in a single user session. Hardware access is read-only. The service keeps the latest measurements in memory and works on the local network independently of Deye Cloud. Inverter control, historical storage and cloud synchronization are outside this release.
 
-The Go client shares only the wire contract (`internal/protocol`) with the service. `internal/client` tracks owner and publication order; `internal/cli` renders results and dispatches commands. The future GJS extension will use the same [subscription workflow](dbus-api.md#following-snapshots-in-go-and-gjs) independently, not spawn the CLI.
+The Go client shares only the wire contract (`internal/protocol`) with the service. `internal/client` tracks owner and publication order; `internal/cli` renders results and dispatches commands. The GJS extension uses the same [subscription workflow](dbus-api.md#following-snapshots-in-go-and-gjs) independently over a private Gio session connection. It does not spawn the CLI.
 
 ## Components and ownership
 
@@ -22,7 +22,7 @@ The Go client shares only the wire contract (`internal/protocol`) with the servi
 | **Inverter adapter** | Reads the logger. Translates device-specific addresses, scales and power directions into physical measurements. Reports partial reads and failures. |
 | **Simulator** | Supplies repeatable measurements and failures in place of the inverter adapter. Exposes playback controls through the service. |
 | **Session D-Bus** | Carries the current snapshot, subsequent updates and simulator controls between the service and its clients. |
-| **GNOME Shell extension** | Presents the top bar, details menu, preferences and desktop notifications using GJS. |
+| **GNOME Shell extension** | Presents the top bar and details menu using GJS. Preferences and notifications are planned for 0.6.0. |
 | **deye-monitor** | The command-line client displays or follows snapshots, explains unavailable readings and controls scenario playback in simulation mode. |
 
 Only the service talks to the logger. Opening a menu, starting a second client or restarting the extension leaves the polling schedule unchanged. Either client can run without the other.
@@ -79,7 +79,7 @@ Through the service, `deye-monitor` can select, pause, step through and replay a
 | Stage | Simulated observations | Expected client behavior |
 | --- | --- | --- |
 | 1. Local supply | Load is 1.2 kW, grid import is zero and the relay is closed. | Show 1.2 kW and connected. |
-| 2. Outage | All three input voltages disappear, the relay opens and the battery supplies the load. | Keep load visible. Report grid loss once confirmed. |
+| 2. Outage | All three input voltages disappear, the relay opens and the battery supplies the load. | Keep load visible. Display the evaluated outage immediately; only a future alert waits for confirmation. |
 | 3. Voltage returns | Input voltages recover while the relay remains open. | Show voltage present and disconnected. Withhold the connection alert. |
 | 4. Reconnection | The relay closes and readings remain consistent. | Show connected. Send one reconnection alert if test alerts are enabled. |
 | 5. Logger stops responding | No further measurements arrive while scenario time advances. | Expire stale values and show lost telemetry. Do not report a second outage. |

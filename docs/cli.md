@@ -1,6 +1,6 @@
 # deye-monitor command-line client
 
-`deye-monitor` reads the same [session D-Bus snapshots](dbus-api.md) intended for GNOME Shell. Only `deye-monitord` runs playback and evaluates measurements. This milestone has **simulation only**. No hardware, graphical desktop, root, systemd or cloud account is needed. No command starts the service or substitutes another data source.
+`deye-monitor` reads the same [session D-Bus snapshots](dbus-api.md) as the [GNOME Shell extension](gnome-shell-extension.md#manual-comparison-in-the-test-session). Only `deye-monitord` runs playback and evaluates measurements. This milestone has **simulation only**. No hardware, graphical desktop, root, systemd or cloud account is needed. No command starts the service or substitutes another data source.
 
 ## Start here
 

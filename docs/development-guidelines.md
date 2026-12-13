@@ -31,7 +31,10 @@ Treat protocol details as provisional until verified. Record the device model, f
 
 ## GNOME Shell
 
-Target GNOME Shell 51.2 initially. Follow the [GNOME Human Interface Guidelines](https://developer.gnome.org/hig/) and use native Shell controls, symbolic icons and Libadwaita preferences.
+Target GNOME Shell 51.2 initially. Follow the [GNOME Human Interface Guidelines](https://developer.gnome.org/hig/) and use native Shell controls and symbolic icons. Libadwaita preferences and alerts are deferred to 0.6.0.
+
+- Keep [GJS modules](gnome-shell-extension.md#design-and-lifecycle) separate from Shell actors. No service activation, simulation calls or client-side health, grid or expiration policies.
+- Run `make check-extension` and inspect the real Shell captures from `make review-shell` or use a disposable 51.2 VM. Verify sequence parity, keyboard scrolling and teardown. Headless GJS alone does not exercise the UI.
 
 - Keep D-Bus calls asynchronous. The panel must stay responsive while the daemon starts or reconnects.
 - Release signal handlers, timers and UI objects when the extension is disabled. Repeated enable and disable cycles must produce only one update per event.

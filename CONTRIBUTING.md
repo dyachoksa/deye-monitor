@@ -46,6 +46,17 @@ go run ./tools/sim reference
 
 The [client plan](docs/plans/0.3.0-command-line-client.md) explains the protocol split. Test the production command and complete reference on temporary buses with `go test -tags=integration -count=1 -timeout=90s -run '^TestCommandLine$' ./cmd/deye-monitor`. Repeat the [ordering and lifecycle tests](internal/client/integration_test.go) with `go test -race -tags=integration -count=5 -timeout=90s ./internal/client ./cmd/deye-monitor`. The command tests compile both binaries into a temporary directory. They exercise `cli.Run` in-process as well: ordinary Go coverage does not count code executed only in child binaries.
 
+## Verify GNOME Shell changes
+
+Follow the [extension plan](docs/plans/0.4.0-gnome-shell-extension.md) and [verification guide](docs/gnome-shell-extension.md#verify-without-touching-your-desktop). Go-only checks intentionally require neither GJS nor a graphical session. For extension or Monitor1 changes **also** run:
+
+```sh
+make check-extension  # metadata, GJS units and compiled CLI parity on temporary buses
+make review-shell     # isolated 51.2 virtual monitors; inspect captures and logs
+```
+
+The extra `integration,extension` tags keep GJS independent of Go-only integration runs. The guide lists prerequisites, direct commands and a disposable VM alternative for host layouts without Bubblewrap support. Missing tools or a skipped visual inspection are not passes. Go coverage does not measure GJS or Shell. Keep captures under `.build/`, not in the installed extension.
+
 ## Propose a change
 
 1. Describe the problem and the behavior you expect. Discuss changes to the telemetry model, D-Bus interface or hardware access before implementing them.

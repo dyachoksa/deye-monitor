@@ -47,10 +47,13 @@ make sim SCENARIO=phase-loss   # Inspect a single-phase loss
 
 See the [simulator guide](docs/simulator.md) for scenarios, controls and measurement conventions, and [Contributing](CONTRIBUTING.md) for all checks.
 
-## Planned components
+## Monitor from GNOME Shell 51.2
 
-- **GNOME Shell extension** shows live readings and distinguishes a grid outage from a lost connection to the logger.
-- **Read-only inverter adapter** will supply measurements to the existing daemon after protocol and hardware validation.
+The [native extension](docs/gnome-shell-extension.md) shows a grid icon, `SIM` and total load in the top bar. Open the menu for battery charge, phase readings, power flows and measurement quality. A lost link is not a grid outage. The extension reads the same snapshots directly over D-Bus, without the CLI, and never starts the daemon.
+
+See the guide for optional per-user installation, removal and side-by-side verification. `make check-extension` runs GJS and private-bus comparisons. `make review-shell` exercises an isolated Shell with virtual displays on supported development hosts. Neither installs the extension on your desktop.
+
+The planned read-only adapter will supply measurements after protocol and hardware validation.
 
 See the [architecture overview](docs/deye-monitor-architecture.md) for the data flow and simulation scenarios.
 
