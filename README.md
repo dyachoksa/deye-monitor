@@ -4,9 +4,9 @@ Deye Monitor is a local, read-only monitoring project for Deye hybrid inverters 
 
 **Status: Early development.** The first target is the Deye SUN-12K-SG05LP3-EU with GNOME Shell 51.2. Modbus TCP access through the Wi-Fi logger still needs hardware validation.
 
-## Run the background service
+## Monitor from the terminal
 
-The 0.2.0 daemon shares simulated telemetry over the Linux session D-Bus. It requires an explicit scenario and never contacts a logger. With Go 1.27.5 or newer, run in a user session:
+The daemon shares simulated telemetry over the Linux session D-Bus. It requires an explicit scenario and never contacts a logger. With Go 1.27.5 or newer, run in a user session:
 
 ```sh
 go run ./cmd/deye-monitord --simulate reference
@@ -15,8 +15,12 @@ go run ./cmd/deye-monitord --simulate reference
 In another terminal on the same bus:
 
 ```sh
-busctl --user call dev.sdyachok.DeyeMonitor /dev/sdyachok/DeyeMonitor dev.sdyachok.DeyeMonitor.Monitor1 GetSnapshot
+go run ./cmd/deye-monitor
+go run ./cmd/deye-monitor status --verbose
+go run ./cmd/deye-monitor watch --json
 ```
+
+`make build` produces `.build/deye-monitor` and `.build/deye-monitord`. The [CLI guide](docs/cli.md) covers diagnostics, manual simulation controls and following updates, including [JSON and NDJSON](docs/cli-json.md). The CLI never polls hardware or starts a source.
 
 See the [daemon guide](docs/daemon.md) for playback, private-bus tests and optional systemd user installation, and the [D-Bus API](docs/dbus-api.md) for monitoring and controls. The first build can download Go dependencies. Physical acquisition is not implemented.
 
@@ -46,7 +50,6 @@ See the [simulator guide](docs/simulator.md) for scenarios, controls and measure
 ## Planned components
 
 - **GNOME Shell extension** shows live readings and distinguishes a grid outage from a lost connection to the logger.
-- **`deye-monitor`** displays readings and diagnostics in the terminal.
 - **Read-only inverter adapter** will supply measurements to the existing daemon after protocol and hardware validation.
 
 See the [architecture overview](docs/deye-monitor-architecture.md) for the data flow and simulation scenarios.

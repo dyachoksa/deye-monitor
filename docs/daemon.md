@@ -1,6 +1,6 @@
 # Running deye-monitord
 
-The 0.2.0 daemon is a foreground process for one Linux user session. **Simulation is the only selectable source.** No logger, credentials, root privileges or systemd manager are needed for foreground use. No adapter, hardware discovery, cloud access, persistent history or notifications are implemented. Device protocol, registers, voltage thresholds and installation-specific measurements remain unverified.
+The daemon is a foreground process for one Linux user session. **Simulation is the only selectable source.** No logger, credentials, root privileges or systemd manager are needed for foreground use. No adapter, hardware discovery, cloud access, persistent history or notifications are implemented. Device protocol, registers, voltage thresholds and installation-specific measurements remain unverified.
 
 ## Start and inspect
 
@@ -13,7 +13,16 @@ make build
 
 Without Make use `go run ./cmd/deye-monitord --simulate reference --paused`. For autoplay use `.build/deye-monitord --simulate reference` or `make daemon SCENARIO=phase-loss`. List names with `make sim-list`. `--interval 250ms` accelerates playback; the default is `5s`, minimum `1ms`. `--help` lists flags. There is no automatic source or fallback. Without `--simulate NAME`, with an unknown name or invalid flags, startup fails before connecting to the bus.
 
-In another terminal in the same session:
+In another terminal in the same session use the [CLI](cli.md):
+
+```sh
+.build/deye-monitor diagnostics
+.build/deye-monitor sim step
+.build/deye-monitor status --verbose
+.build/deye-monitor watch
+```
+
+For low-level inspection instead:
 
 ```sh
 name=dev.sdyachok.DeyeMonitor

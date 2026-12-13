@@ -9,14 +9,16 @@ Use Go 1.27.5 or newer. The [daemon plan](docs/plans/0.2.0-daemon-and-dbus.md) e
 ```sh
 make fmt            # Format Go files in place
 make check          # Non-mutating formatting check, vet and tests
-make build          # Includes .build/deye-monitord
+make build          # Build both commands in .build/
+make cli ARGS="status --json"  # With a running daemon
 make test-race
+make test-integration-race
 make test-integration # Requires dbus-daemon and local Unix sockets
 make coverage-html  # Print coverage and write .build/coverage.html
 make sim SCENARIO=outage
 ```
 
-`make coverage` generates `.build/coverage.out` and prints function coverage without generating HTML. `make clean` removes the generated coverage files and the daemon executable. Default tests and coverage exclude the `integration` build tag. Run [private-bus tests](docs/daemon.md#verify-without-a-desktop-or-inverter) separately for service changes; the test harness starts its own buses and does not need a desktop session. `make lint` requires a separately installed `golangci-lint` and is not part of `make check`. Override `GO`, `GOFMT` or `GOLANGCI_LINT` to select a different executable.
+`make coverage` generates `.build/coverage.out` and prints function coverage without generating HTML. `make clean` removes the generated coverage files and both executables. Default tests and coverage exclude the `integration` build tag. Run [private-bus tests](docs/daemon.md#verify-without-a-desktop-or-inverter) separately for daemon and client changes; the test harness starts its own buses and does not need a desktop session. `make lint` requires a separately installed `golangci-lint` and is not part of `make check`. Override `GO`, `GOFMT` or `GOLANGCI_LINT` to select a different executable.
 
 Without Make, use the Go tools directly:
 
@@ -27,7 +29,11 @@ go test ./...
 go test -race ./...
 go test -race -tags=integration -count=1 -timeout=90s ./...
 go vet ./...
+go vet -tags=integration ./...
+go mod verify
 mkdir -p .build
+go build -o .build/ ./cmd/...
+go run ./cmd/deye-monitor --help
 go test -coverprofile=.build/coverage.out ./...
 go tool cover -func=.build/coverage.out
 # Include the private-bus path and count only project packages:
@@ -37,6 +43,8 @@ go run ./tools/sim reference
 ```
 
 `gofmt -l` should print nothing. Use `gofmt -w` on changed Go files. No golangci-lint version or configuration has been selected. Tests use a controlled clock and require no hardware or network. See the [simulator guide](docs/simulator.md) for focused checks.
+
+The [client plan](docs/plans/0.3.0-command-line-client.md) explains the protocol split. Test the production command and complete reference on temporary buses with `go test -tags=integration -count=1 -timeout=90s -run '^TestCommandLine$' ./cmd/deye-monitor`. Repeat the [ordering and lifecycle tests](internal/client/integration_test.go) with `go test -race -tags=integration -count=5 -timeout=90s ./internal/client ./cmd/deye-monitor`. The command tests compile both binaries into a temporary directory. They exercise `cli.Run` in-process as well: ordinary Go coverage does not count code executed only in child binaries.
 
 ## Propose a change
 

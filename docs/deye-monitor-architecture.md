@@ -6,13 +6,13 @@ Deye Monitor answers two questions on the GNOME top bar. How much power is the l
 
 One local service interprets measurements for both the desktop and the command line. This matters when the house draws power from a battery or solar panels. Grid import can fall to zero while the inverter remains connected. A logger can also stop responding while the grid is healthy. The design keeps load power, grid connection and data availability separate.
 
-**Implementation status:** The [0.1.0 foundation](plans/0.1.0-foundation-and-simulator.md) implements the shared telemetry processor and [simulator](simulator.md). The [0.2.0 daemon](daemon.md) owns playback and publishes snapshots on the [session bus](dbus-api.md). Its systemd user unit requires explicit configuration. Clients and hardware access below are still design targets.
+**Implementation status:** The [0.1.0 foundation](plans/0.1.0-foundation-and-simulator.md) implements the shared telemetry processor and [simulator](simulator.md). The [0.2.0 daemon](daemon.md) owns playback and publishes snapshots on the [session bus](dbus-api.md). Its systemd user unit requires explicit configuration. The [0.3.0 command-line client](cli.md) consumes those snapshots. GNOME Shell and hardware access below are still design targets.
 
 ## Scope
 
 The first release monitors one Deye SUN-12K-SG05LP3-EU through its Wi-Fi logger in a single user session. Hardware access is read-only. The service keeps the latest measurements in memory and works on the local network independently of Deye Cloud. Inverter control, historical storage and cloud synchronization are outside this release.
 
-The proposed repository contains the Go service, its built-in simulator, a Go command-line client and a GNOME Shell extension. Detailed package structure, protocol bindings and deployment steps belong to implementation planning.
+The Go client shares only the wire contract (`internal/protocol`) with the service. `internal/client` tracks owner and publication order; `internal/cli` renders results and dispatches commands. The future GJS extension will use the same [subscription workflow](dbus-api.md#following-snapshots-in-go-and-gjs) independently, not spawn the CLI.
 
 ## Components and ownership
 

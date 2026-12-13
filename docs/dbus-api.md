@@ -1,17 +1,17 @@
 # Deye Monitor session D-Bus API
 
-`deye-monitord` publishes the latest snapshot on the **user session bus**. Go clients in this repository use these exported `internal/session` constants:
+`deye-monitord` publishes the latest snapshot on the **user session bus**. Go clients use `internal/protocol` (the server retains equivalent `internal/session` aliases):
 
 | Constant | Value |
 | --- | --- |
-| `session.Name` | `dev.sdyachok.DeyeMonitor` |
-| `session.Path` | `/dev/sdyachok/DeyeMonitor` |
-| `session.Monitor` | `session.Name + ".Monitor1"` |
-| `session.Simulation` | `session.Name + ".Simulation1"` |
+| `protocol.Name` | `dev.sdyachok.DeyeMonitor` |
+| `protocol.Path` | `/dev/sdyachok/DeyeMonitor` |
+| `protocol.Monitor` | `protocol.Name + ".Monitor1"` |
+| `protocol.Simulation` | `protocol.Name + ".Simulation1"` |
 
 ## Monitor1
 
-`GetSnapshot()` returns one `session.Snapshot`. The `SnapshotUpdated` signal carries one struct of the same type. Both have body signature `(sxsxssssa{s(sxd)}(sxb))`. The getter returns the latest publication unchanged, **including any confirmed transition**. It neither polls nor advances playback. There is no event history.
+`GetSnapshot()` returns one `protocol.Snapshot`. The `SnapshotUpdated` signal carries one struct of the same type. Both have body signature `(sxsxssssa{s(sxd)}(sxb))`. The getter returns the latest publication unchanged, **including any confirmed transition**. It neither polls nor advances playback. There is no event history.
 
 Fields in wire order:
 
@@ -24,10 +24,10 @@ Fields in wire order:
 | `Health` | `string` | `""` before data, then `online` or `communication lost`. |
 | `Grid` | `string` | `unknown`, `connected`, `grid unavailable`, `voltage present, disconnected` or `disconnected, cause unknown`. |
 | `From`, `To` | `string` each | Previous and new confirmed grid states; both empty except on the confirming publication. |
-| `Values` | `map[string]session.Number` | Numeric readings keyed by measurement name. |
-| `Relay` | `session.Relay` | `RelayClosed` reading; `true` means closed. |
+| `Values` | `map[string]protocol.Number` | Numeric readings keyed by measurement name. |
+| `Relay` | `protocol.Relay` | `RelayClosed` reading; `true` means closed. |
 
-`session.Number` (`(sxd)`) and `session.Relay` (`(sxb)`) contain, in order:
+`protocol.Number` (`(sxd)`) and `protocol.Relay` (`(sxb)`) contain, in order:
 
 1. `Quality` (`string`): `valid`, `stale`, `invalid` or `unavailable`. Only `valid` is current; zero and `false` can be valid. Stale values are historical only.
 2. `AtMS` (`int64`): individual observation time on the virtual clock, `-1` if missing. Time `0` is the first frame. Never compare virtual times with `PublishedMS`.
@@ -90,3 +90,5 @@ busctl --user call "$name" "$path" "$name.Simulation1" SelectScenario s phase-lo
 3. Feed signals and replies through one serialized handler. In Go, use `dbus.Store(sig.Body, &snapshot)` or `call.Store(&snapshot)`. In GJS, unpack the single argument with `const [snapshot] = parameters.deepUnpack()` for either body. Compare sequences numerically (`strconv.ParseUint(seq, 10, 64)` or `BigInt(seq)`), never lexically or via JS `Number`. Accept only strictly newer sequences. If signal `"10"` arrives before reply `"9"` or `"10"`, keep the signal.
 4. On owner loss or replacement, show service unavailable, unsubscribe, invalidate pending callbacks and clear sequence and alert state. Reconnect to the new owner from step 2, even if its sequence is lower. After bus loss, reconnect to the bus and reinstall the name watch. Release watches and subscriptions on exit or extension disable.
 5. **Never alert on a getter, initial baseline, reset or first usable state after a gap.** This includes a signal that wins the initial race. Only subsequent accepted live signals with nonempty `From` and `To` can trigger an alert, once per publication. Use the daemon's `Grid`; never infer an outage from communication loss, service disappearance or zero import. Label simulation `SIM` and disable simulated alerts by default.
+
+The [Go client](../internal/client/watch.go) uses a private connection per owner lifetime, a bounded signal FIFO and `ResponseSequence` to merge queued signals with the getter in bus receive order. That transport order is **not** the publication counter. A newer owner change supersedes a lookup or pending call. Overflow invalidates the stream and forces another baseline. GJS should discard callbacks from obsolete connection/owner generations even when a restarted bus reuses a unique name. See the [CLI stream contract](cli-json.md) for how the Go client separates historical metadata from live confirmations; this JSON is not a D-Bus payload.
