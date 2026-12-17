@@ -1,12 +1,60 @@
-# 0.7.0 hardware validation and reliability
+# Hardware validation and reliability
+
+**0.8.0 closed with limitations (2026-12-18).** The [bounded live observation](#bounded-live-observation-2026-12-18) and [post-wake recovery](#post-wake-network-recovery-2026-12-18) support restricted live monitoring on this installation. Neither proves relay semantics or recovery from a logger-side timeout. Live grid state remains unknown and grid alerts remain disabled. All approvals are exhausted.
+
+## 0.7.0 validation summary
 
 **2026-12-17 · Modbus TCP version read verified · Not ready for production.** Target: SUN-12K-SG05LP3-EU with Wi-Fi logger. One protocol version matched. Two six-request samples succeeded during reported outage and restoration; the owner reported qualitative agreement for the outage and confirmed the approximate restoration readings and display status. No production profile. The 0.7.0 executable required explicit simulation. See the [plan](plans/0.7.0-hardware-validation-and-reliability.md) and [adapter evidence](modbus-tcp-adapter.md). This is not a release or a compatibility claim.
 
 ## 0.8.0 offline follow-up
 
-The [live daemon option](daemon.md#live-monitoring) reuses the previously sampled plans and restricted fields. No new hardware access, approval, display observation or compatibility claim. The historical SIM fixture results below are distinct from the current [CLI/GJS comparison](../internal/modbus/restricted_integration_test.go), which injects in-memory replies into the live source on a private bus. The [recovery rehearsal](#recovery-rehearsal-and-proposed-checks) now also uses that binding offline. A [short clock interruption](../internal/daemon/resume_test.go) resets the pending exchange even when the gap is shorter than two slots.
+The [live daemon option](daemon.md#live-monitoring) reuses the previously sampled plans and restricted fields. These offline tests did not use hardware. The historical SIM fixture results below are distinct from the current [CLI/GJS comparison](../internal/modbus/restricted_integration_test.go), which injects in-memory replies into the live source on a private bus. The [recovery rehearsal](#recovery-rehearsal-and-proposed-checks) now also uses that binding offline. A [short clock interruption](../internal/daemon/resume_test.go) resets the pending exchange even when the gap is shorter than two slots.
 
-Natural failure recovery, physical suspend/resume and independent relay identification remain open. Follow the [separate approval procedure](#hardware-procedure-requires-fresh-approval); continuous operation cannot enforce those session ceilings.
+[Post-wake network recovery](#post-wake-network-recovery-2026-12-18) was observed on this installation. Independent relay identification remains open. Follow the [separate approval procedure](#hardware-procedure-requires-fresh-approval); continuous operation cannot enforce those session ceilings.
+
+## Bounded live observation (2026-12-18)
+
+**Normal polling and client agreement observed; recovery inconclusive.** The owner approved one [natural communication gap session](#hardware-procedure-requires-fresh-approval), including one conditional recovery attempt. A temporary daemon build based on `0a62a7d` enforced the limits with Linux boot time and used the alternating FC03 plans (TCP 502, unit 1). It stopped at 12 attempts after 114.110 s of acquisition, below 120 s and 72 requests. All 66 replies validated on 12 closed connections. No failures, retries, writes, induced faults or suspend. The temporary build was removed; approval is exhausted.
+
+| Core completed (s) | Load (W) | SOC (%) | Discharge (W) | Following exchange completed (s) |
+| ---: | ---: | ---: | ---: | ---: |
+| 5.095 | 298 | 99 | 404 | 14.076 |
+| 25.410 | 292 | 99 | 398 | 34.098 |
+| 45.088 | 287 | 99 | 407 | 54.089 |
+| 65.109 | 292 | 99 | 392 | 74.100 |
+| 85.228 | 283 | 99 | 391 | 94.099 |
+| 105.146 | 304 | 99 | 390 | 114.110 |
+
+The compiled CLI and recording GJS client agreed on the empty baseline and 12 online publications over a private bus, including sequence, values, quality and observation times. Load remained valid on exchanges (11.979–12.020 s old). All three phase inputs read 0 V throughout. Import was initially unavailable and then invalid under the positive-only policy, not a confirmed zero or export. Relay stayed unavailable, grid unknown, no transitions or recorded alerts. The recording client did not exercise native Shell delivery.
+
+**Owner confirmation after the session:** Utility power had recently failed and the inverter was operating off-grid. The owner confirmed approximately 0.3 kW load, 99% SOC and 0.4 kW discharge, consistent with the sampled ranges. These were rounded comparisons, not time-aligned display samples. The logger remained reachable during the reported outage. The session did not capture the transition or independently identify the grid relay bit.
+
+## Owner-initiated suspend (2026-12-18)
+
+**Sleep detected and old readings cleared; reconnection not verified.** A separately approved temporary daemon build used the [normal owner-initiated sleep procedure](#hardware-procedure-requires-fresh-approval) on a private bus. Limits: 180 s including sleep, 8 attempts, 48 FC03 requests, at most two attempts after wake and stop on the first transport error. No settings changes or induced faults. The temporary build was removed and approval is exhausted.
+
+| Elapsed (s) | Observation |
+| ---: | --- |
+| 5.153 | Core closed, 6/6 replies validated. Load 400 W, SOC 98%, discharge 511 W, all three phase inputs 0 V. |
+| 14.074 | Exchange closed, 5/5 replies validated. Import invalid under the positive-only policy. Load still valid at 11.926 s old. |
+| 64.393 | Detected 42.290 s of sleep between acquisitions. The first post-wake attempt failed before another FC03 request. Stopped at 3 attempts and 11 requests without retrying. |
+
+CLI and recording GJS client agreed on all four publications under the same owner: empty baseline, two online snapshots, then `communication lost` with measurements unavailable. Grid remained unknown, with no transitions or recorded alerts. The failure log does not identify the cause. The bounded stop prevented observing normal backoff and recovery. Sleep during an acquisition and native Shell delivery were not tested here.
+
+## Post-wake network recovery (2026-12-18)
+
+**The daemon recovered on its first scheduled retry without restarting.** The owner separately approved the [extended sleep recovery procedure](#hardware-procedure-requires-fresh-approval). A temporary daemon build capped the session at 180 s including sleep, 8 attempts and 48 FC03 requests. Only transient post-wake dial failures could retry, at most twice. The daemon's normal poller scheduled the retry. The temporary guard enforced the limits and stopped on the first successful post-wake core.
+
+| Elapsed (s) | Observation |
+| ---: | --- |
+| 0.006–14.079 | Publications 1–3: empty baseline, core and exchange. All 11 replies validated. Load 359 W, SOC 97%, discharge 469 W. Import invalid on exchange. |
+| 59.702 | Detected 38.242 s of sleep between acquisitions. The first post-wake TCP dial failed with `network-unreachable` before sending any request. Publication 4 reported communication lost with all measurements unavailable. |
+| 69.718 | Publication 5 aged the empty cache. No dial, request or timestamp refresh. |
+| 79.721–85.898 | Retry started 20.019 s after the failed attempt. All six core replies validated. Publication 6 was online with fresh load 333 W, SOC 97%, discharge 447 W and no retained import. |
+
+The CLI and recording GJS client matched on all six publications under one private-bus owner. Grid stayed unknown, with no transition or recorded alert. All phase inputs read 0 V before and after sleep. The session ended after 4 attempts and 17 validated replies to 17 requests, with no writes, forced sleep or induced faults. The temporary build was removed and approval is exhausted.
+
+This verifies recovery from one real post-wake network failure, not a logger-side timeout, a second retry, sleep during acquisition, sustained operation after recovery or native Shell delivery. The error category applies only to this run; the [earlier failure](#owner-initiated-suspend-2026-12-18) was not classified.
 
 ## First local preview
 
@@ -223,6 +271,7 @@ Each row below is a **separate** possible session, not a command or standing per
 | Planned monitoring pause | 90 s, 5 connections, 28 requests | Core, exchange, core; wait 35 s after close, then core and exchange. Stop on any error or plan deviation. Verify the first post-gap frame omits pre-gap import and no requests were queued. This checks reopening only, not failure recovery. |
 | Natural communication gap | 120 s, 12 attempts, 72 requests | Observe ordinary cadence. Only if separately approved for retry, allow one naturally occurring required-prefix timeout or connection loss, one aging slot, then one recovery attempt at the 20 s start interval. Stop after recovery or a second error. No gap means inconclusive. |
 | Normal owner-initiated sleep | 180 s including sleep, 8 attempts, 48 requests | Only if the owner already intends to suspend. Observe between-slot resume or discard a sleep-spanning acquisition. Stop after two post-resume attempts or first transport error. If sleep exceeds the approved window, no post-wake request. No sleep means inconclusive. |
+| Extended owner-initiated sleep recovery | 180 s including sleep, 8 attempts, 48 requests | Separate approval only. After one manual sleep, stop on the first successful core or after three post-wake attempts. Only transient post-wake TCP dial failures before sending any request may retry, at 20 then 40 s between starts. Stop on pre-sleep errors, any exchange error, second sleep or expiry. No post-expiry dial or request. Log error categories without endpoints. |
 
 Before any live rehearsal, enforce request/connection ceilings and elapsed limits including sleep (Linux boot-time clock, not just Go monotonic time). Check again after waits and before every dial and request. Stop on cancellation, expiry, unexpected response, exception, display disagreement or any failure outside the approved row. Close connections, remove temporary builds and record sanitized relative timings, counts, freshness, health, grid state and transitions. Use a private bus and recording sink only; require no grid alerts on pauses, loss, recovery or resume. Without a verified relay the restricted profile cannot validate live outage notifications.
 
@@ -276,6 +325,6 @@ Go 1.27.5 on Linux, cached dependencies, `GOTOOLCHAIN=local GOPROXY=off`, `DBUS_
 | Load and generation | Active W vs kW, total and L1–L3, measurement boundary and excluded circuits, PV generation | Total load consistent with display; coverage, individual loads and PV unverified |
 | Grid and battery | CT orientation, import/zero/export, SOC %, V, current A and charge/idle/discharge W; compare arrows as well as magnitude | SOC, charging and full-SOC discharge matched approximately; 2.74 kW import confirmed at display precision; zero/export and battery V/A untested |
 | Grid connection | Independent grid relay indication open/closed, input L1/L2/L3 order and V, Hz, natural phase loss, voltage return before closure; reassess illustrative 10/180 V bands | Connected indication and rounded phase readings confirmed; relay bit, Hz, phase loss and transition timing unresolved |
-| Reliability and alerts | Count attempts, timeouts, partial blocks, latency and recovery intervals during approved observation. Correlate natural gaps and normal suspend/resume with sequences, CLI, Shell and display. Verify no catch-up burst, loss alert masquerading as outage, replay or duplicate, and one enabled alert per subsequent confirmed transition | 30/30 core, 6/6 alternating and 5/5 planned-pause cycles completed; fault recovery, resume and alerts tested offline only |
+| Reliability and alerts | Count attempts, timeouts, partial blocks, latency and recovery intervals during approved observation. Correlate natural gaps and normal suspend/resume with sequences, CLI, Shell and display. Verify no catch-up burst, loss alert masquerading as outage, replay or duplicate, and one enabled alert per subsequent confirmed transition | 30/30 core, 6/6 alternating, 5/5 planned-pause and 12/12 live observation cycles completed; [physical sleep](#owner-initiated-suspend-2026-12-18) cleared cached readings. A [separate recovery run](#post-wake-network-recovery-2026-12-18) restored telemetry on the first retry without a grid event |
 
 If the display cannot independently establish a value (especially relay position), seek applicable independent evidence and leave it unknown. Never infer it from net flow. Do not provoke a transition to fill a row. Keep unsupported fields absent and the production profile disabled until reviewed comparisons substantiate the mapping and behavior for this installation.

@@ -2,7 +2,7 @@
 
 Deye Monitor is a local, read-only monitoring project for Deye hybrid inverters on Linux. The goal is to show current load power, grid connection status, and battery charge in the GNOME top bar and the terminal without relying on a cloud service.
 
-**0.8.0 — live monitoring (offline tested, not a production release).** The [opt-in daemon source](docs/daemon.md#live-monitoring) targets one SUN-12K-SG05LP3-EU installation. Only the daemon reads the local logger. Both clients show the same load, phase voltages, battery SOC and direction, and positive import when available. **Live grid state stays unknown and grid alerts are off** until the relay is independently verified. Natural communication recovery and physical suspend/resume still need separately approved observations.
+**0.8.0 — live monitoring (limited hardware validation, not a production release).** The [opt-in daemon source](docs/daemon.md#live-monitoring) targets one SUN-12K-SG05LP3-EU installation. Only the daemon reads the local logger. Both clients show the same load, phase voltages, battery SOC and direction, and positive import when available. **Live grid state stays unknown and grid alerts are off** until the relay is independently verified. During a [physical suspend check](docs/hardware-validation.md#post-wake-network-recovery-2026-12-18), the daemon cleared old readings after wake and recovered from an unreachable network on the first scheduled retry.
 
 ## Monitor from the terminal
 
