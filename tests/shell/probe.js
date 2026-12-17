@@ -6,6 +6,7 @@ import Shell from 'gi://Shell';
 import {Stream} from './snapshot.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
 const uuid = 'deye-monitor@sdyachok.dev';
 
@@ -30,6 +31,8 @@ export default class Probe extends Extension {
         if (Main.layoutManager._startingUp)
             return false;
         const button = Main.panel.statusArea[uuid];
+        if (action === 'off-dnd')
+            return !button && this._dismissed;
         if (action.startsWith('off'))
             return !button;
         if (!button)
@@ -43,6 +46,12 @@ export default class Probe extends Extension {
         const link = monitor?._connection;
         if (link?.owner?.stream.last !== BigInt(sequence) || !button.accessible_name.includes('SIM:'))
             return false;
+        if (action === 'hidden' || action === 'restored') {
+            const battery = button.accessible_name.includes(GLib.getenv('LANGUAGE') === 'uk'
+                ? 'заряд акумулятора' : 'battery');
+            if (battery !== (action === 'restored'))
+                return false;
+        }
         if (action === 'threshold' || action === 'restored') {
             const low = button.accessible_name.includes(GLib.getenv('LANGUAGE') === 'uk'
                 ? 'Низький заряд акумулятора' : 'Low battery');
@@ -59,21 +68,43 @@ export default class Probe extends Extension {
                 return false;
         }
         GLib.file_set_contents('/tmp/connection', link.bus.get_unique_name());
-        const open = !['closed', 'startup'].includes(action) && !action.startsWith('on');
+        if (action === 'dnd') {
+            const source = Main.extensionManager.lookup(uuid).stateObj._source;
+            return !button.menu.isOpen && source?.notifications.length === 1 &&
+                !source.policy.showBanners && source.notifications[0].title.startsWith('SIM');
+        }
+        if (action.startsWith('banner'))
+            return !button.menu.isOpen && this._visibleBanner();
+        if (action === 'closed-before-banner')
+            return !button.menu.isOpen && !Main.extensionManager.lookup(uuid).stateObj._source?.notifications.length;
+        const open = !['closed', 'startup', 'before-dnd'].includes(action) && !action.startsWith('on');
         return button.menu.isOpen === open;
+    }
+
+    _visibleBanner() {
+        const source = Main.extensionManager.lookup(uuid).stateObj._source;
+        const {_notification: current, _banner: banner} = Main.messageTray;
+        return source instanceof MessageTray.Source && source.notifications.length === 1 &&
+            source.notifications[0] === current && current.title.startsWith('SIM') &&
+            banner?.mapped && banner.width > 0 && banner.height > 0 && banner.get_paint_opacity() > 0;
     }
 
     async _run(action) {
         const button = Main.panel.statusArea[uuid];
         if (action === 'hide') {
             Main.overview.hide();
+            const seat = global.stage.context.get_backend().get_default_seat();
+            this._keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        } else if (action === 'activate-prefs') {
+            const actor = global.get_window_actors().find(a => a.meta_window.get_title() === 'Deye Monitor');
+            if (!actor)
+                throw new Error('Missing preferences window');
+            Main.activateWindow(actor.meta_window);
         } else if (action === 'open') {
             button.menu.open(false);
         } else if (action === 'focus') {
             button.grab_key_focus();
         } else if (action.startsWith('key:')) {
-            const seat = global.stage.context.get_backend().get_default_seat();
-            this._keyboard ??= seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
             const key = Clutter[`KEY_${action.slice(4)}`];
             for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED])
                 this._keyboard.notify_keyval(GLib.get_monotonic_time(), key, state);
@@ -109,10 +140,23 @@ export default class Probe extends Extension {
             };
             if (button)
                 checkLabels(button);
+            if (action.startsWith('banner')) {
+                if (button.menu.isOpen || !this._visibleBanner())
+                    throw new Error('Expected visible native SIM banner with panel menu closed');
+                console.log('Deye native', action, Main.messageTray._notification.title);
+            }
+            if (action === 'dnd') {
+                const source = Main.extensionManager.lookup(uuid).stateObj._source;
+                if (Main.messageTray._notification?.source === source)
+                    throw new Error('Notification bypassed Do Not Disturb');
+                source.connect('destroy', () => { this._dismissed = true; });
+            }
             const file = Gio.File.new_for_path(`/out/${action}.png`);
             const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
             await new Shell.Screenshot().screenshot(false, stream);
             stream.close(null);
+            if (action.startsWith('banner'))
+                Main.messageTray._notification.destroy();
             console.log('Deye review', action, button?.accessible_name, button?.menu.isOpen);
         }
         GLib.file_set_contents('/tmp/done', action);

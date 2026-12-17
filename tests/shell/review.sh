@@ -1,11 +1,19 @@
 #!/usr/bin/env bash
 # Run from the project root, after building both commands. No host session fallback.
 set -eu
+export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent
 case ${1:-dark} in
     dark|light|contrast|uk) ;;
     *) echo 'Usage: bash tests/shell/review.sh [dark|light|contrast|uk]' >&2; exit 2 ;;
 esac
+for file in .build/deye-monitor .build/deye-monitord extension/prefs.js extension/schemas/gschemas.compiled; do
+    test -r "$file" || { echo "Missing review prerequisite: $file" >&2; exit 1; }
+done
+for command in bwrap timeout; do
+    command -v "$command" >/dev/null || { echo "Missing review command: $command" >&2; exit 1; }
+done
 out=$(mktemp -d .build/shell-XXXXXX)
+trap 'echo "Review failed; see $out/shell.log" >&2; tail -n 12 "$out/shell.log" >&2' ERR
 echo "Review captures and shell.log in $out"
 # This layout targets the development machine's merged /usr. Only a fresh
 # output directory is writable outside the namespace. No system bus mount,
@@ -15,13 +23,17 @@ timeout -k 3 80 bwrap --unshare-all --die-with-parent --new-session --clearenv \
     --ro-bind /etc/fonts /etc/fonts --ro-bind /etc/ld.so.cache /etc/ld.so.cache \
     --proc /proc --dev /dev --tmpfs /tmp --dir /run --dir /var --setenv DEYE_ISOLATED_REVIEW 1 \
     --ro-bind extension /extension --ro-bind tests/shell/probe.js /probe.js \
+    --ro-bind tests/shell/preferences.js /preferences.js \
     --ro-bind .build/deye-monitor /cli --ro-bind .build/deye-monitord /daemon \
     --bind "$out" /out --chdir /tmp --setenv HOME /tmp/home --setenv XDG_RUNTIME_DIR /tmp/runtime \
     --setenv LANG en_US.UTF-8 --setenv GSETTINGS_BACKEND keyfile --setenv GIO_USE_VFS local \
     --setenv LIBGL_ALWAYS_SOFTWARE 1 --setenv XDG_CURRENT_DESKTOP GNOME --setenv XDG_SESSION_TYPE wayland \
     /bin/bash -seu -- "${1:-dark}" >"$out/shell.log" 2>&1 <<'ISOLATED'
 ulimit -c 0
-gnome-shell --version | grep -F 'GNOME Shell 51.2'
+gnome-shell --version | grep -F 'GNOME Shell 51.2' || { echo 'Expected GNOME Shell 51.2' >&2; exit 1; }
+command -v gjs || { echo 'Missing gjs for GTK preferences review' >&2; exit 1; }
+export prefs_resource=/usr/share/gnome-shell/org.gnome.Shell.Extensions.src.gresource
+test -r "$prefs_resource" || { echo "Missing $prefs_resource" >&2; exit 1; }
 base=$HOME/.local/share/gnome-shell/extensions
 mkdir -m700 -p "$base/probe@test" "$XDG_RUNTIME_DIR"
 printf 'test:x:%s:%s:test:/tmp/home:/bin/bash\n' "$(id -u)" "$(id -g)" >/etc/passwd
@@ -42,11 +54,14 @@ uuid=deye-monitor@sdyachok.dev
 gsettings set org.gnome.shell enabled-extensions "['probe@test', '$uuid']"
 gsettings set org.gnome.shell welcome-dialog-last-shown-version '51.2'
 gsettings set org.gnome.desktop.interface enable-animations false
+# Keep the sandbox's no-GDM lock warning off the preferences window.
+gsettings set org.gnome.desktop.notifications show-banners false
 size=1280x720
 case $1 in
     light) gsettings set org.gnome.desktop.interface color-scheme prefer-light
            gsettings set org.gnome.desktop.interface text-scaling-factor 1.4 ;;
-    contrast) gsettings set org.gnome.desktop.a11y.interface high-contrast true
+    contrast) export ADW_DEBUG_HIGH_CONTRAST=1
+              gsettings set org.gnome.desktop.a11y.interface high-contrast true
               gsettings set org.gnome.desktop.interface text-scaling-factor 1.25; size=1024x700 ;;
     uk) export LANG=uk_UA.UTF-8 LANGUAGE=uk
         locale charmap | grep -F UTF-8 ;;
@@ -72,6 +87,20 @@ start() {
     /cli status
 }
 probe hide
+schema=org.gnome.shell.extensions.deye-monitor
+settings=(gsettings --schemadir /extension/schemas)
+# Shell alone owns the Wayland socket in this empty private runtime directory.
+sockets=("$XDG_RUNTIME_DIR"/wayland-[0-9]*)
+for socket in "${sockets[@]}"; do
+    if test -S "$socket"; then export WAYLAND_DISPLAY=${socket##*/}; break; fi
+done
+: "${WAYLAND_DISPLAY:?Missing isolated Shell Wayland socket}"
+for phase in edit reset; do
+    GDK_BACKEND=wayland timeout -k 1 15 gjs -m /preferences.js "$uuid" "$phase" "$1"
+done
+gsettings set org.gnome.desktop.notifications show-banners true
+"${settings[@]}" set "$schema" notifications true
+"${settings[@]}" set "$schema" notify-simulation true
 probe open
 probe absent
 probe key:Escape
@@ -88,7 +117,16 @@ probe top 2
 probe key:Escape
 probe closed 2
 probe open
-for i in {3..15}; do /cli sim step; /cli status; probe "frame$i" "$i"; done
+for i in {3..15}; do
+    case $i in
+        4|6|8) probe key:Escape; probe closed-before-banner "$((i-1))" ;;
+    esac
+    /cli sim step; /cli status
+    case $i in
+        4|6|8) probe "banner$i" "$i"; probe open ;;
+    esac
+    probe "frame$i" "$i"
+done
 /cli sim select partial
 for i in {1..4}; do /cli sim step; done
 /cli status; probe partial 20
@@ -101,10 +139,11 @@ for scenario in charging discharging low-battery phase-loss; do
     probe "$scenario" "$seq"
 done
 # Only the disposable keyfile backend. Re-render the same paused publication.
-schema=org.gnome.shell.extensions.deye-monitor
-settings=(gsettings --schemadir /extension/schemas)
 "${settings[@]}" set "$schema" low-battery-threshold 65
 probe threshold 32
+"${settings[@]}" set "$schema" show-battery false
+probe hidden 32
+"${settings[@]}" reset "$schema" show-battery
 "${settings[@]}" reset "$schema" low-battery-threshold
 probe restored 32
 probe fixture:relay-open; probe relay-open
@@ -122,10 +161,18 @@ for i in 1 2 3; do
     probe "on$i" "$((i+1))"
 done
 probe open; probe final 4
+# The retained outage on reload must be silent. Submit the next confirmation
+# under Do Not Disturb: Shell should retain it without showing a banner.
+probe key:Escape; probe closed-before-banner 4
+gsettings set org.gnome.desktop.notifications show-banners false
+/cli sim step; probe before-dnd 5
+/cli sim step; probe dnd 6
+gnome-extensions disable "$uuid"
+probe off-dnd
 kill "$daemon"; wait "$daemon"
 SESSION
 ISOLATED
-if grep -E 'Deye truncated panel label|JS ERROR|deye-monitor@.*\.js:|probe@test/extension.js:|Clutter-CRITICAL|St-CRITICAL' "$out/shell.log"; then
+if grep -E 'notification delivery failed|Deye truncated panel label|JS ERROR|deye-monitor@.*\.js:|probe@test/extension.js:|Clutter-CRITICAL|St-CRITICAL|Gtk-CRITICAL|Adwaita-CRITICAL|GLib-GIO-CRITICAL' "$out/shell.log"; then
     exit 1
 fi
 echo 'Shell exercise passed. Inspect the PNGs and log before accepting visual behavior.'
