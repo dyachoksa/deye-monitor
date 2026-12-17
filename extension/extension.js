@@ -5,11 +5,12 @@ import St from 'gi://St';
 
 import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {Monitor} from './monitor.js';
-import {Presenter} from './presentation.js';
+import {Controller} from './controller.js';
 
 function label(text, style = '') {
     const actor = new St.Label({text, style_class: style});
@@ -168,6 +169,7 @@ function buildPanel(button, directory) {
     });
     return view => {
         sim.visible = view.sim;
+        storage.visible = view.showBattery;
         state.style_class = `deye-symbol deye-${view.icon}`;
         state.gicon = symbol(view.icon);
         load.text = view.panel;
@@ -189,19 +191,11 @@ export default class DeyeMonitor extends Extension {
             this._button = button;
             const panel = buildPanel(button, this.dir.get_child('icons'));
             const menu = buildMenu(button.menu);
-            const presenter = new Presenter(_);
-            const settings = this.getSettings();
-            let latest = {state: 'connecting'};
-            const render = () => {
-                const view = presenter.view(latest, settings.get_int('low-battery-threshold'));
+            this._controller = new Controller(this.getSettings(), view => {
                 panel(view);
                 menu(view);
-            };
-            settings.connectObject('changed::low-battery-threshold', render, button);
-            this._monitor = new Monitor(event => {
-                latest = event;
-                render();
-            });
+            }, alert => this._notify(alert), _);
+            this._monitor = new Monitor(event => this._controller.accept(event));
             Main.panel.addToStatusArea(this.uuid, button, 0, 'right');
             this._monitor.start();
         } catch (error) {
@@ -210,9 +204,26 @@ export default class DeyeMonitor extends Extension {
         }
     }
 
+    _notify({title, body}) {
+        if (!this._source) {
+            const source = new MessageTray.Source({title: _('Deye Monitor'), iconName: 'battery-symbolic'});
+            source.connect('destroy', () => {
+                this._source = null;
+            });
+            Main.messageTray.add(source);
+            this._source = source;
+        }
+        this._source.addNotification(new MessageTray.Notification({
+            source: this._source, title, body, urgency: MessageTray.Urgency.NORMAL,
+        }));
+    }
+
     disable() {
         this._monitor?.stop();
         this._monitor = null;
+        this._controller?.destroy();
+        this._controller = null;
+        this._source?.destroy();
         this._button?.destroy();
         this._button = null;
     }

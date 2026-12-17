@@ -73,7 +73,7 @@ export class Presenter {
         return {...field, current, text};
     }
 
-    _battery(fields, threshold) {
+    _battery(fields, threshold, direction) {
         const _ = this._;
         const soc = fields.BatteryPercent.current;
         const charge = fields.ChargeW.current;
@@ -82,12 +82,14 @@ export class Presenter {
         let batteryState = '';
         if (soc !== null) {
             if (charge > 0 && discharge === 0) {
-                marker = 'charging';
-                batteryState = _('Battery charging');
+                if (direction) {
+                    marker = 'charging';
+                    batteryState = _('Battery charging');
+                }
             } else if (soc <= threshold) {
                 marker = 'low';
                 batteryState = _('Low battery');
-            } else if (discharge > 0 && charge === 0) {
+            } else if (direction && discharge > 0 && charge === 0) {
                 marker = 'discharging';
                 batteryState = _('Battery discharging');
             }
@@ -95,12 +97,12 @@ export class Presenter {
         return {soc, marker, batteryState, percent: soc === null ? '—' : this._value(soc, '%')};
     }
 
-    view({state, snapshot, owner}, threshold = 15) {
+    view({state, snapshot, owner}, threshold = 15, showBattery = true, direction = true) {
         const _ = this._;
         if (state !== 'snapshot') {
             const message = this._status[state];
             const icon = state === 'connecting' ? 'initializing' : 'service-unavailable';
-            return {state, message, icon, panel: '—', accessible: message, sim: false, load: null,
+            return {state, message, icon, showBattery, panel: '—', accessible: message, sim: false, load: null,
                 soc: null, percent: '—', marker: null};
         }
         const {source, sequence, evaluated, published, health, grid} = snapshot;
@@ -125,15 +127,17 @@ export class Presenter {
         const panel = this.power(load);
         const warning = health === 'communication lost' ? 'lost' :
             health && partial ? 'partial' : null;
-        const battery = this._battery(fields, threshold);
+        const battery = this._battery(fields, threshold, direction);
         const status = !health ? _('Waiting for data') : warning === 'lost' ? _('Communication lost') :
             partial ? _('Online, partial data') : _('Online');
         const time = evaluated === null ? '—' : sim ? this._seconds(evaluated) : this._number.format(evaluated);
-        const description = format(_('Deye Monitor, {source}, {status}, {grid}, load {load}, battery {battery}'),
+        const description = format(showBattery ?
+            _('Deye Monitor, {source}, {status}, {grid}, load {load}, battery {battery}') :
+            _('Deye Monitor, {source}, {status}, {grid}, load {load}'),
             {source, status, grid: gridText, load: fields.LoadW.text, battery: fields.BatteryPercent.text});
-        const accessible = battery.batteryState ? format(_('{description}, {batteryState}'),
+        const accessible = showBattery && battery.batteryState ? format(_('{description}, {batteryState}'),
             {description, batteryState: battery.batteryState}) : description;
         return {state, owner, source, sequence, evaluated, published, health, grid, fields,
-            sim, icon, gridText, load, panel, warning, status, time, accessible, ...battery};
+            sim, icon, gridText, load, panel, warning, status, time, accessible, showBattery, ...battery};
     }
 }

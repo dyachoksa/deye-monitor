@@ -7,5 +7,33 @@
       <summary>Low battery threshold</summary>
       <description>Battery charge threshold in percent for the low battery indicator.</description>
     </key>
+    <key name="show-battery" type="b">
+      <default>true</default>
+      <summary>Show battery charge</summary>
+    </key>
+    <key name="show-direction" type="b">
+      <default>true</default>
+      <summary>Show charging and discharging arrows</summary>
+    </key>
+    <key name="notifications" type="b">
+      <default>false</default>
+      <summary>Enable grid notifications</summary>
+    </key>
+    <key name="notify-outage" type="b">
+      <default>true</default>
+      <summary>Grid unavailable</summary>
+    </key>
+    <key name="notify-voltage" type="b">
+      <default>true</default>
+      <summary>Voltage present, disconnected</summary>
+    </key>
+    <key name="notify-reconnected" type="b">
+      <default>true</default>
+      <summary>Grid reconnected</summary>
+    </key>
+    <key name="notify-simulation" type="b">
+      <default>false</default>
+      <summary>Allow SIM notifications</summary>
+    </key>
   </schema>
 </schemalist>

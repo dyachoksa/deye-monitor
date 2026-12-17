@@ -1,7 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {Stream} from './snapshot.js';
+import {knownGrid, Stream} from './snapshot.js';
 
 const name = 'dev.sdyachok.DeyeMonitor';
 const path = '/dev/sdyachok/DeyeMonitor';
@@ -126,17 +126,25 @@ export class Monitor {
         const receive = (body, getter) => {
             if (link.owner !== current || link.bus.is_closed())
                 return;
+            const previous = current.stream.last;
             let snapshot;
             try {
                 snapshot = current.stream.accept(body);
             } catch {
-                if (!getter || !current.stream.last)
+                if (!getter || !current.stream.last) {
+                    current.readySource = null;
                     this._emit({state: 'incompatible'});
+                }
                 return;
             }
             if (snapshot) {
                 this._delay = 250;
-                this._emit({state: 'snapshot', owner, snapshot});
+                // A signal may win the initial race. Neither it nor a getter is live.
+                const live = !getter && current.stream.last === previous + 1n &&
+                    current.readySource === snapshot.source;
+                current.readySource = snapshot.health === 'online' && knownGrid(snapshot.grid)
+                    ? snapshot.source : null;
+                this._emit({state: 'snapshot', owner, snapshot, live});
             }
         };
         try {

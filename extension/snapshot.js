@@ -7,6 +7,11 @@ const units = {
     BatteryA: 'A', ChargeW: 'W', DischargeW: 'W', SolarW: 'W',
 };
 
+export function knownGrid(grid) {
+    return ['connected', 'grid unavailable', 'voltage present, disconnected',
+        'disconnected, cause unknown'].includes(grid);
+}
+
 function time(ms) {
     if (!Number.isSafeInteger(ms) || ms < -1)
         throw new Error('Invalid timestamp');
