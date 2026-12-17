@@ -200,3 +200,54 @@ msgstr "Поріг низького заряду акумулятора"
 
 msgid "Battery charge threshold in percent for the low battery indicator."
 msgstr "Поріг заряду акумулятора у відсотках для індикатора низького заряду."
+
+msgid "Deye Monitor, {source}, {status}, {grid}, load {load}"
+msgstr "Deye Monitor, {source}, {status}, {grid}, навантаження {load}"
+
+msgid "Top Bar"
+msgstr "Верхня панель"
+
+msgid "Show battery charge to use arrows and the low battery indicator."
+msgstr "Увімкніть показ заряду, щоб бачити стрілки та індикатор низького заряду."
+
+msgid "Show battery charge"
+msgstr "Показувати заряд акумулятора"
+
+msgid "Show charging and discharging arrows"
+msgstr "Показувати стрілки заряджання й розряджання"
+
+msgid "Low battery threshold (%)"
+msgstr "Поріг низького заряду (%)"
+
+msgid "Show a warning at or below this charge unless charging."
+msgstr "Попереджати за такого або нижчого заряду, крім випадків заряджання."
+
+msgid "Notifications"
+msgstr "Сповіщення"
+
+msgid "Enable notifications to choose which confirmed changes to report."
+msgstr "Увімкніть сповіщення, щоб вибрати, про які підтверджені зміни повідомляти."
+
+msgid "Enable grid notifications"
+msgstr "Сповіщати про стан мережі"
+
+msgid "Allow SIM notifications"
+msgstr "Дозволити сповіщення SIM"
+
+msgid "Include simulated changes, marked SIM."
+msgstr "Повідомляти також про змодельовані зміни з позначкою SIM."
+
+msgid "Reset to Defaults"
+msgstr "Відновити типові налаштування"
+
+msgid "The relay is open. No input phase has voltage."
+msgstr "Реле розімкнене. Напруги немає на жодній вхідній фазі."
+
+msgid "At least one input phase has voltage. The relay is open."
+msgstr "Є напруга принаймні на одній вхідній фазі. Реле розімкнене."
+
+msgid "Grid reconnected"
+msgstr "Знову підключено до мережі"
+
+msgid "The grid relay has closed."
+msgstr "Реле мережі замкнулося."
