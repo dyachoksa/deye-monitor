@@ -22,7 +22,7 @@ go run ./cmd/deye-monitor watch --json
 
 `make build` produces `.build/deye-monitor` and `.build/deye-monitord`. The [CLI guide](docs/cli.md) covers diagnostics, manual simulation controls and following updates, including [JSON and NDJSON](docs/cli-json.md). The CLI never polls hardware or starts a source.
 
-See the [daemon guide](docs/daemon.md) for playback, private-bus tests and optional systemd user installation, and the [D-Bus API](docs/dbus-api.md) for monitoring and controls. The first build can download Go dependencies. Physical acquisition is not implemented.
+See the [daemon guide](docs/daemon.md) for playback, private-bus tests and optional systemd user installation, and the [D-Bus API](docs/dbus-api.md) for monitoring and controls. The first build can download Go dependencies. There is no selectable production profile.
 
 ## Run the simulator without D-Bus
 
@@ -50,6 +50,8 @@ See the [simulator guide](docs/simulator.md) for scenarios, controls and measure
 ## Monitor from GNOME Shell 51.2
 
 The [native extension](docs/gnome-shell-extension.md) shows grid or communication status, inverter-visible load, battery level and direction, plus a `SIM` badge during playback. Open the menu for phase readings, power flows and measurement quality. Run `make extension-resources` before copying the extension to compile its settings and Ukrainian translations. The low-charge indicator defaults to 15%. A lost link is not a grid outage. The extension reads the same snapshots directly over D-Bus, without the CLI, and never starts the daemon.
+
+Open **Deye Monitor → Preferences** in GNOME Extensions, even without the daemon. Battery charge and arrows default on. Grid notifications default **off**; simulation also requires **Allow SIM notifications**. With both enabled, the reference replay reports outage, voltage with an open relay, then reconnection. Neither lost telemetry nor a low battery sends a notification. [Settings and alert rules](docs/gnome-shell-extension.md#preferences-and-notifications) include upgrade and reset instructions.
 
 See the guide for optional per-user installation, removal and side-by-side verification. `make check-extension` runs GJS and private-bus comparisons. `make review-shell` exercises an isolated Shell with virtual displays on supported development hosts. Neither installs the extension on your desktop.
 

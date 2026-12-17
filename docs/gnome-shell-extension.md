@@ -2,7 +2,7 @@
 
 The single right-hand panel button shows **grid or communication status**, inverter-visible active load and battery charge. Open it for power flows and the evidence behind each reading. It does not claim whole-home coverage. **SIM means simulation**, including before the first observation, after a reset, at completion and during telemetry loss. The daemon currently supports simulation only.
 
-Target and tested environment: GNOME Shell and `gnome-extensions` 51.2, GJS 1.90.2, Gio/GLib 2.90.2, Linux, session D-Bus (dbus-daemon 1.16.6). The [metadata](../extension/metadata.json) declares Shell **major 51**, not other majors or a tested range of minor releases. `deye-monitor@sdyachok.dev` comes from the Go module domain. **0.4.0** is the project milestone, not an extension catalog build number or a release. No optional metadata version is assigned.
+Target and tested environment: GNOME Shell and `gnome-extensions` 51.2, GJS 1.90.2, Gio/GLib 2.90.2, Linux, session D-Bus (dbus-daemon 1.16.6). The [metadata](../extension/metadata.json) declares Shell **major 51**, not other majors or a tested range of minor releases. `deye-monitor@sdyachok.dev` comes from the Go module domain. **0.6.0** is the project milestone, not an extension catalog build number or a release. No optional metadata version is assigned.
 
 ## Read the panel and menu
 
@@ -20,7 +20,7 @@ Target and tested environment: GNOME Shell and `gnome-extensions` 51.2, GJS 1.90
 | Horizontal battery | Fill and percentage show SOC. Up means charging, down means discharging, `!` means low charge. |
 | `—` | That measurement is unavailable, invalid or expired. A real zero is `0 W` or `0%`. Other fields remain independent. |
 
-The packaged symbolic SVGs use filled outlines (Shell recolors fills, not strokes). Shapes remain distinguishable without color. The menu identifies partial data; the panel avoids long text badges. The accessible name includes source, health, grid, load and battery. The panel uses locale-formatted whole W below 1,000 W and hundredths of kW above or at that boundary. Sub-watt values keep fractions, with scientific notation for very small nonzero values. The menu uses W, up to three decimals, not rounded panel kW. For example, `SIM 1.20 kW 65%` corresponds to `SIM:reference`, `Connected`, `1,200 W`, `65%` at sequence 2 in English.
+The packaged symbolic SVGs use filled outlines (Shell recolors fills, not strokes). Shapes remain distinguishable without color. The menu identifies partial data; the panel avoids long text badges. The accessible name includes source, health, grid, load and, when shown, battery. The panel uses locale-formatted whole W below 1,000 W and hundredths of kW above or at that boundary. Sub-watt values keep fractions, with scientific notation for very small nonzero values. The menu uses W, up to three decimals, not rounded panel kW. For example, `SIM 1.20 kW 65%` corresponds to `SIM:reference`, `Connected`, `1,200 W`, `65%` at sequence 2 in English.
 
 - **Overview:** full source, telemetry, grid, total active load, battery charge (%) and solar generation (W).
 - **Load by phase:** L1, L2, L3 active W. **Grid:** separate nonnegative import/export W, open/closed relay, L1/L2/L3 input V and Hz. The client applies no voltage thresholds.
@@ -49,33 +49,57 @@ gsettings --schemadir "${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensio
 
 English is the source language. Ukrainian sessions use the bundled [catalog](../extension/po/uk.po), including `Вт` and `кВт`. Number formatting follows the locale. Source IDs and the `SIM` badge do not change.
 
+## Preferences and notifications
+
+Use the preferences button for Deye Monitor in GNOME Extensions. The native [Libadwaita window](../extension/prefs.js) works without a daemon. Tab through the controls, use Space to toggle or reset and the arrow keys to adjust the percentage. Changes apply immediately. **Reset to Defaults** clears just these extension overrides. The [local schema](../extension/schemas/org.gnome.shell.extensions.deye-monitor.gschema.xml) keeps its ID, path and integer threshold; existing values survive an upgrade. Recompile and deploy the whole extension including the new schema and catalog, then start a fresh Shell session. No data migration or daemon restart is needed.
+
+| Key | Default | Effect |
+| --- | --- | --- |
+| `show-battery` | on | Top bar charge and warning. Off hides the battery group, not the menu readings, grid/link symbol, load or SIM. |
+| `show-direction` | on | Charge/discharge arrows. Hiding arrows does not turn charging into a low warning. |
+| `low-battery-threshold` | 15% | Inclusive 0–100, visual only. Both battery options depend on showing charge. |
+| `notifications` | off | Master switch. While off, choices below are insensitive but retained. |
+| `notify-outage` | on | Confirmed **grid unavailable**: open relay, voltage absent on all inputs. |
+| `notify-voltage` | on | Confirmed **voltage present, disconnected**: at least one phase, relay open. No claim about other phases. |
+| `notify-reconnected` | on | Confirmed **connected**: the relay closed, including a direct return without a voltage alert. |
+| `notify-simulation` | off | Additional permission required for `SIM:` sources. Every simulated title begins with **SIM**. |
+
+[Decision logic](../extension/controller.js) uses a confirmed `From` → `To`, never differences between display states. Both endpoints must be distinct, known grid states and `To` must match the online `Grid`. Any other known origin qualifies, including **disconnected, cause unknown**; that state as a destination is silent. **Unknown** breaks continuity. A phase warning by itself never notifies; a simultaneous confirmed transition can. No battery, link or service alerts.
+
+A signal must follow a usable online publication from the same source, unique owner and connection generation, with the next decimal sequence. The first signal can beat the getter but cannot notify. A getter is always historical. Loss, reset, incompatible data, skipped publications, owner/bus replacement or reload require a new baseline. There is no backfill. Changing settings only repaints cached display data or changes future permissions. The stream consumes muted or failed deliveries too. Normal-urgency Shell notifications obey GNOME policy and Do Not Disturb; submission does not guarantee a visible banner. Disable tears down the source and its notifications.
+
 ## Design and lifecycle
 
-See the [original plan](plans/0.4.0-gnome-shell-extension.md) and [panel refinement](plans/0.5.1-panel-refinement.md). Run `make extension-resources`, then install **only** [extension/](../extension/), including generated resources. No CLI, Node, preferences window, controls, history, alerts, logger access or daemon activation in the extension.
+See the [original plan](plans/0.4.0-gnome-shell-extension.md) and [panel refinement](plans/0.5.1-panel-refinement.md). Run `make extension-resources`, then install **only** [extension/](../extension/), including generated resources. No CLI, Node, acquisition controls, history, logger access or daemon activation in the extension.
 
-1. [extension.js](../extension/extension.js) constructs a fresh `PanelMenu.Button`, `PopupMenu` content and keyboard-scrollable `St.ScrollView` on enable. [Scoped CSS](../extension/stylesheet.css) uses relative spacing and inherited colors. Text is plain, not markup. Strings use extension gettext. The threshold listener is tied to the button lifetime.
+1. [extension.js](../extension/extension.js) constructs a fresh `PanelMenu.Button`, `PopupMenu` content and keyboard-scrollable `St.ScrollView` on enable. [Scoped CSS](../extension/stylesheet.css) uses relative spacing and inherited colors. Text is plain, not markup. Strings use extension gettext. Disable disconnects the controller’s settings listener. Display callbacks reuse the last event and cannot enter the delivery path.
 2. [monitor.js](../extension/monitor.js) opens its own asynchronous Gio connection to the explicit local `DBUS_SESSION_BUS_ADDRESS` (`unix:path=` or `unix:abstract=`, one address). It watches `dev.sdyachok.DeyeMonitor` without activation. For each unique owner it subscribes to `Monitor1.SnapshotUpdated` at `/dev/sdyachok/DeyeMonitor` before sending that owner one `GetSnapshot`. Setup and getter each have a five-second bound. Absent owners require no polling. Transient failures reconnect using one timer, starting at 250 ms and doubling up to 5 s. A winning signal survives a failed getter. Incompatible bodies wait for a compatible signal or owner change.
 3. [snapshot.js](../extension/snapshot.js) checks the [wire contract](dbus-api.md), including Gio's outer tuple `((sxsxssssa{s(sxd)}(sxb)))`. One main-loop stream accepts strictly increasing canonical positive uint64 decimal strings using `BigInt`. A signal can establish the baseline. Resets clear readings, not sequence ordering. The [presenter](../extension/presentation.js) uses `Grid`, never `From` or `To`. There is no lossless history or reconstruction across gaps.
 4. Owner loss invalidates callbacks before cancellation and unsubscribe. Bus replacement starts a fresh lifetime even if the same unique name is reused. Disable also removes the name watch, closed handler and timeout, closes only the owned connection, destroys the button/menu and releases references. No shared Shell bus changes. If the actual address changes outside Shell's environment, a new session may be necessary.
 
 ## Verify without touching your desktop
 
-Run from the repository root. Ordinary Go checks do **not** exercise GJS. Use Go 1.27.5+, GJS with Gio, GioUnix and GLib, `glib-compile-schemas`, gettext `msgfmt`, dbus-daemon and local Unix sockets. Missing prerequisites are failures. No systemd, real session bus, inverter or graphical login required.
+Run from the repository root. Ordinary Go checks do **not** exercise GJS. Use Go 1.27.5+, GJS with Gio, GioUnix and GLib, `glib-compile-schemas`, gettext `msgfmt`, `xgettext`, `msgcmp`, dbus-daemon and local Unix sockets. Missing prerequisites are failures. No systemd, real session bus, inverter or graphical login required.
 
 ```sh
+export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent
+export GOCACHE="$PWD/.build/go-cache" GOPROXY=off # requires cached Go modules
 make check-extension           # test-extension + test-extension-integration
 make review-shell              # separate: dark, light, high contrast and Ukrainian
 ```
 
-Without Make:
+Without Make, keep the same exports:
 
 ```sh
 glib-compile-schemas --strict extension/schemas
 mkdir -p extension/locale/uk/LC_MESSAGES
 msgfmt --check -o extension/locale/uk/LC_MESSAGES/deye-monitor.mo extension/po/uk.po
-GIO_USE_VFS=local DBUS_SESSION_BUS_ADDRESS= gjs -m tests/extension/unit.js
-go test -tags=integration,extension -count=1 -timeout=90s ./tests/extension ./internal/modbus
 mkdir -p .build
+xgettext -L JavaScript --from-code=UTF-8 -k_ -o .build/deye.pot extension/*.js
+xgettext -j --from-code=UTF-8 -o .build/deye.pot extension/schemas/*.gschema.xml
+msgcmp extension/po/uk.po .build/deye.pot
+GIO_USE_VFS=local GSETTINGS_BACKEND=memory gjs -m tests/extension/unit.js
+go test -tags=integration,extension -count=1 -timeout=90s ./tests/extension ./internal/modbus
 go build -o .build/ ./cmd/...
 bash tests/shell/review.sh dark
 bash tests/shell/review.sh light
@@ -85,9 +109,13 @@ bash tests/shell/review.sh uk
 
 [Unit fixtures](../tests/extension/unit.js) check metadata, actual variants, ordering above 2^53, quality, formatting, late callbacks and teardown. The [integration harness](../tests/extension/integration_test.go) runs both compiled commands and a [GJS consumer](../tests/extension/consumer.js) on temporary buses. It [compares presentation semantics](../tests/extension/view_test.go) against CLI JSON by owner and sequence, including all 17 fields, every frame of all 15 discovered scenarios, replay, service replacement during a getter and a new bus behind the same address. JSON is a test oracle only. Repeat with `go test -race -tags=integration,extension -count=5 -timeout=90s ./tests/extension ./internal/client ./cmd/deye-monitor`.
 
+The recording sink expects exactly one outage at #4, voltage at #6 and reconnection at #8; silence everywhere else including #10–15. Replay after #16 reset yields #19/#21/#23 only. [Loopback checks](../internal/modbus/extension_test.go) toggle battery visibility during counted acquisition and compare the connection, subscription, publication and readings. These checks send no desktop notifications. The delivery failure warning in `test-extension` is intentional.
+
 ### Actual Shell review
 
 [review.sh](../tests/shell/review.sh) is opt-in. Read it before running. It expects Bash, GNU coreutils, Bubblewrap with unprivileged namespaces, the development host's merged `/usr` layout (`/usr/lib64`, `/etc/ld.so.cache`, fonts), English and Ukrainian UTF-8 locales, software rendering, GNOME Shell 51.2, gsettings, gnome-extensions, gdbus and D-Bus tools. It runs the installed Shell with `--wayland --no-x11 --headless --virtual-monitor` **inside** a disposable namespace with empty home and runtime paths, keyfile settings, separate private session and system buses without activation, and no host display, network or home mount. Only a fresh `.build/shell-*` output directory is mounted writable from the host. It never replaces your Shell. Do not run the inner commands on their own, install [the probe](../tests/shell/probe.js) on a desktop or remove isolation to work around permission errors. Use a disposable GNOME VM instead if unsupported. The old `--nested` flag is not in this version's help.
+
+Review also needs GTK 4, Libadwaita and the matching Shell Extensions GResource and Shew typelib. [Preferences review](../tests/shell/preferences.js) loads the actual extension entry point into an `Adw.PreferencesWindow` before the daemon starts, explicitly sets GTK appearance without a portal, checks sensitivity and edits, reopens in a second process and resets with Space. This tests the window, not the Extensions application launcher. Inspect `prefs-defaults.png`, `prefs-edited.png`, `prefs-reset-focus.png` and `prefs-reset.png`. Shell captures `banner4.png`, `banner6.png` and `banner8.png` with the menu closed, dismissing each native SIM alert before continuing. Inspect `threshold.png`, `hidden.png` and `restored.png` at the same paused #32. After the reload at #4, `dnd.png` checks a new voltage notification retained under Do Not Disturb without a banner. `off-dnd.png` follows source destruction on disable. No personal settings or host notifications are used.
 
 The `relay-open` and `grid-unknown` captures use isolated presentation fixtures (`SIM:panel-fixture`), not daemon evaluations. Other snapshots come from the daemon, including phase loss, direction and low SOC. Threshold set/reset checks reuse one paused publication in the disposable keyfile backend.
 
@@ -157,7 +185,7 @@ done
 | 12–13 | 50–55 s | Link lost, dash, expired, connection unknown. No outage. |
 | 14–15 | 60–65 s | Fresh and connected; no new confirmation. Completed, no aging. |
 
-Expect SIM throughout and **no extension alerts**. Check open updates without focus jumps. Then in terminal 3:
+With defaults, expect SIM throughout and **no extension alerts**. Check open updates without focus jumps. Then in terminal 3:
 
 ```sh
 .build/deye-monitor sim play
@@ -171,6 +199,8 @@ for n in 1 2 3 4; do .build/deye-monitor sim step; done
 Replay clears the previous frame. Partial expires battery alone; restart clears readings again. Stop terminal 1 with Ctrl+C: expect no SIM and no retained values. Repeat terminal 1 for a new #1. Disable and re-enable three times with `gnome-extensions disable deye-monitor@sdyachok.dev` and `gnome-extensions enable deye-monitor@sdyachok.dev`; step while disabled. The CLI continues, and one indicator returns on the latest sequence. Stop both foreground jobs with Ctrl+C. Check keyboard access, larger fonts, narrow panels, light/dark/high contrast and different monitor scales where available.
 
 ### Troubleshooting and removal
+
+Missing preferences or keys? Check the complete extension copy and compiled schema. Missing banners? Check the master, category, SIM permission and GNOME Do Not Disturb; enable before the live confirmation, not after it. If isolated review fails, inspect the printed `shell.log` for missing dependencies; never rerun inner commands on the host.
 
 Check the version, UUID directory (metadata directly inside), `gnome-extensions info`, whether user extensions are allowed, then `.build/deye-monitor diagnostics` and foreground daemon stderr. An absent CLI is not an extension error. For local log review use `journalctl --user -b _COMM=gnome-shell --grep='deye-monitor@sdyachok.dev' -n 40 --no-pager`; check the session journal if Shell is not logged there. Do not publish unrelated logs, addresses or identifiers.
 

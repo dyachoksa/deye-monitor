@@ -6,7 +6,7 @@ Deye Monitor answers two questions on the GNOME top bar. How much power is the l
 
 One local service interprets measurements for both the desktop and the command line. This matters when the house draws power from a battery or solar panels. Grid import can fall to zero while the inverter remains connected. A logger can also stop responding while the grid is healthy. The design keeps load power, grid connection and data availability separate.
 
-**Implementation status:** The [0.1.0 foundation](plans/0.1.0-foundation-and-simulator.md) implements the shared telemetry processor and [simulator](simulator.md). The [0.2.0 daemon](daemon.md) owns playback and publishes snapshots on the [session bus](dbus-api.md). Its systemd user unit requires explicit configuration. The [0.3.0 command-line client](cli.md) consumes those snapshots. The [0.4.0 GNOME Shell extension](gnome-shell-extension.md) presents them in the panel and menu. Hardware access, alerts and preferences below are still design targets.
+**Implementation status:** The [0.1.0 foundation](plans/0.1.0-foundation-and-simulator.md) implements the shared telemetry processor and [simulator](simulator.md). The [0.2.0 daemon](daemon.md) owns playback and publishes snapshots on the [session bus](dbus-api.md). Its systemd user unit requires explicit configuration. The [0.3.0 command-line client](cli.md) consumes those snapshots. The [0.4.0 GNOME Shell extension](gnome-shell-extension.md) presents them in the panel and menu. [0.6.0](plans/0.6.0-notifications-and-preferences.md) adds Shell notifications and native preferences. Physical monitoring remains a design target.
 
 ## Scope
 
@@ -22,7 +22,7 @@ The Go client shares only the wire contract (`internal/protocol`) with the servi
 | **Inverter adapter** | Reads the logger. Translates device-specific addresses, scales and power directions into physical measurements. Reports partial reads and failures. |
 | **Simulator** | Supplies repeatable measurements and failures in place of the inverter adapter. Exposes playback controls through the service. |
 | **Session D-Bus** | Carries the current snapshot, subsequent updates and simulator controls between the service and its clients. |
-| **GNOME Shell extension** | Presents the top bar and details menu using GJS. Preferences and notifications are planned for 0.6.0. |
+| **GNOME Shell extension** | Presents the top bar and details menu using GJS. Owns the notification source and reads local display preferences. A separate GTK process edits only those extension settings. |
 | **deye-monitor** | The command-line client displays or follows snapshots, explains unavailable readings and controls scenario playback in simulation mode. |
 
 Only the service talks to the logger. Opening a menu, starting a second client or restarting the extension leaves the polling schedule unchanged. Either client can run without the other.
@@ -66,7 +66,7 @@ The proposed starting values are a five-second polling interval, a freshness lim
 - **Partial data.** If battery telemetry expires, the extension can still display fresh load power. A stale value becomes a dash on the panel. The menu may retain the last known value with its age and a stale label.
 - **Lost telemetry.** The service increases the delay between failed attempts and resumes normal polling on recovery. Data continues to age during retries. The extension reports communication loss separately from a power outage.
 - **Recovery and resume.** After a gap or system sleep, clients wait for fresh evidence. The first valid snapshot establishes a baseline. The service cannot determine which transitions occurred during the gap.
-- **Alerts.** The service confirms transitions. The extension alone sends desktop notifications, once per confirmed transition. Voltage returning and the relay closing are separate events.
+- **Alerts.** The service confirms transitions. The extension alone submits [enabled notifications](gnome-shell-extension.md#preferences-and-notifications), at most once per online live confirmation. An owner-scoped stream consumes sequence numbers even if muted. Getters, startup races, gaps, service changes and settings redraws cannot replay a confirmation. Voltage present and the relay closing are separate events. Both notifications and SIM permission default off.
 
 ## Simulation as a first-class source
 
@@ -81,7 +81,7 @@ Through the service, `deye-monitor` can select, pause, step through and replay a
 | Stage | Simulated observations | Expected client behavior |
 | --- | --- | --- |
 | 1. Local supply | Load is 1.2 kW, grid import is zero and the relay is closed. | Show 1.2 kW and connected. |
-| 2. Outage | All three input voltages disappear, the relay opens and the battery supplies the load. | Keep load visible. Display the evaluated outage immediately; only a future alert waits for confirmation. |
+| 2. Outage | All three input voltages disappear, the relay opens and the battery supplies the load. | Keep load visible. Display the evaluated outage immediately; only the alert waits for confirmation. |
 | 3. Voltage returns | Input voltages recover while the relay remains open. | Show voltage present and disconnected. Withhold the connection alert. |
 | 4. Reconnection | The relay closes and readings remain consistent. | Show connected. Send one reconnection alert if test alerts are enabled. |
 | 5. Logger stops responding | No further measurements arrive while scenario time advances. | Expire stale values and show lost telemetry. Do not report a second outage. |

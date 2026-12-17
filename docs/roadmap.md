@@ -1,6 +1,6 @@
 # Deye Monitor roadmap
 
-**Current stage — 0.5.0 offline adapter checks passed; production mapping blocked.** See the [evidence and limits](modbus-tcp-adapter.md). Milestone completion is separate from publication; no release dates have been set.
+**Current stage — 0.6.0 complete offline; production mapping still blocked.** See the [evidence and limits](modbus-tcp-adapter.md). Milestone completion is separate from publication; no release dates have been set.
 
 ## Milestones
 
@@ -11,8 +11,8 @@
 | 0.3.0 | Complete | Command-line client | The CLI displays current values, follows changes, explains unavailable data and controls simulation playback. |
 | 0.4.0 | Complete | GNOME Shell extension | The top bar and menu agree with the CLI on GNOME Shell 51.2. Simulation is visible and disabling the extension releases its resources. |
 | 0.5.0 | Offline verified; model profile open | Read-only Modbus TCP adapter | The adapter decodes fixture data, handles partial reads and timeouts, and connects to the same processing path as the simulator. Live compatibility remains provisional. |
-| 0.5.1 | In review | [Panel refinement](plans/0.5.1-panel-refinement.md) | One accessible button distinguishes grid and communication states, shows load and battery, names missing phases in the menu, and supports English and Ukrainian. |
-| 0.6.0 | Planned | Notifications and preferences | Each confirmed transition produces at most one enabled alert. Lost communication cannot trigger an outage alert. Display changes leave polling uninterrupted. |
+| 0.5.1 | Complete | [Panel refinement](plans/0.5.1-panel-refinement.md) | One accessible button distinguishes grid and communication states, shows load and battery, names missing phases in the menu, and supports English and Ukrainian. |
+| 0.6.0 | Complete | [Notifications and preferences](plans/0.6.0-notifications-and-preferences.md) | Each confirmed transition produces at most one enabled alert. Lost communication cannot trigger an outage alert. Display changes leave polling uninterrupted. |
 | 0.7.0 | Planned | Hardware validation and reliability | Read-only observations confirm the logger protocol, load measurement, relay state, phase voltage and power directions on the target installation. Recovery after communication loss is documented. |
 | 1.0.0 | Planned | First stable release | Installation and upgrade steps are reproducible, supported hardware and limitations are documented, and the public interfaces and release checks are defined. |
 
@@ -28,7 +28,11 @@ The [0.4.0 extension](gnome-shell-extension.md) passed [GJS fixtures](../tests/e
 
 The [0.5.0 plan](plans/0.5.0-read-only-modbus-tcp-adapter.md) separates handwritten synthetic decoding, partial reads and deadline tests from loopback polling through the shared processor, private bus, CLI and GJS. All three offline checks passed. No authoritative target register mapping or live configuration is available. This is not a hardware compatibility claim or release.
 
-The [reference scenario](deye-monitor-architecture.md#reference-scenario--outage-recovery-and-lost-telemetry) connects the simulator, daemon and client milestones. Work on notifications and preferences can proceed while hardware access is pending.
+The [reference scenario](deye-monitor-architecture.md#reference-scenario--outage-recovery-and-lost-telemetry) connects the simulator, daemon and client milestones. The approved [panel](plans/0.5.1-panel-refinement.md) remains the default. **0.6.0 evidence** (not a release):
+
+1. **At most once:** the [recording client](../tests/extension/integration_test.go) verifies exact alerts at #4, #6 and #8, then #19, #21 and #23 on fresh replay. [GJS fixtures](../tests/extension/unit.js) reject duplicates, historical deliveries and muted categories. [Isolated Shell 51.2](gnome-shell-extension.md#actual-shell-review) rendered the three native SIM banners and the preferences window in English and Ukrainian.
+2. **No false outage:** the same client stays silent on timeout, loss, expiry and first recovery, including reference #10–15. No change is reconstructed from cached values.
+3. **Uninterrupted polling:** [loopback tests](../internal/modbus/extension_test.go) edit display settings between counted reads while retaining the subscription and publication. Shell updates the threshold and battery display on paused #32 without stepping.
 
 The first hardware target is the Deye SUN-12K-SG05LP3-EU. Verify the logger protocol and port with an actual read before claiming compatibility. Keep unobserved operating states listed as open questions.
 

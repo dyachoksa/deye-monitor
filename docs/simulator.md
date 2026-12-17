@@ -25,7 +25,7 @@ With GNU Make, `make sim-list` prints one scenario name per line without startin
 | 40–55 | Four failed reads. Health changes immediately; the last good values expire at 50 s, 15 s after the last success. Grid state becomes unknown, not unavailable. |
 | 60–65 | Live simulated values return. The processor establishes a new baseline without another transition. |
 
-[The reference test](../internal/simulator/player_test.go) checks the snapshots, exact transitions and identical replay. `confirmed` is a processor event, not a desktop notification.
+[The reference test](../internal/simulator/player_test.go) checks the snapshots, exact transitions and identical replay. `confirmed` is a processor event, not a desktop notification. Only the [extension](gnome-shell-extension.md#preferences-and-notifications) can notify. With master, categories and SIM allowed, the paused reference start yields alerts at publications 4, 6 and 8 (10, 20 and 30 seconds). Loss, expiry and recovery are silent.
 
 ## Other scenarios
 

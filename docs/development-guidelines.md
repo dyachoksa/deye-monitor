@@ -31,7 +31,10 @@ Treat protocol details as provisional until verified. Record the device model, f
 
 ## GNOME Shell
 
-Target GNOME Shell 51.2 initially. Follow the [GNOME Human Interface Guidelines](https://developer.gnome.org/hig/) and use native Shell controls and symbolic icons. Libadwaita preferences and alerts are deferred to 0.6.0.
+Target GNOME Shell 51.2 initially. Follow the [GNOME Human Interface Guidelines](https://developer.gnome.org/hig/) and use native Shell controls and symbolic icons. Keep GTK/Libadwaita in `prefs.js`, Shell actors and MessageTray in `extension.js`, and [alert decisions](gnome-shell-extension.md#preferences-and-notifications) testable without a desktop.
+
+- Only accepted live confirmations can notify. Consume the publication before checking preferences. Never bypass GNOME policy, backfill, log private data or confuse SIM with real telemetry. Test a failing sink.
+- Preserve the local schema path, defaults and existing user values on upgrades. Display edits only redraw cached data. Check stable publication, connection, subscription and read counts on the loopback fixture.
 
 - Keep [GJS modules](gnome-shell-extension.md#design-and-lifecycle) separate from Shell actors. No service activation, simulation calls or client-side health, grid or expiration policies.
 - Run `make check-extension` and inspect the real Shell captures from `make review-shell` or use a disposable 51.2 VM. Verify sequence parity, keyboard scrolling and teardown. Headless GJS alone does not exercise the UI.
