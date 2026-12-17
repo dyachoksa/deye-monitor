@@ -37,7 +37,11 @@ check-extension: extension-resources test-extension test-extension-integration #
 
 test-extension: extension-resources ## Check metadata, decoding, presentation and lifecycle with GJS
 	@command -v gjs >/dev/null || { echo 'Install GJS to test the extension.' >&2; exit 1; }
-	GIO_USE_VFS=local DBUS_SESSION_BUS_ADDRESS= gjs -m tests/extension/unit.js
+	mkdir -p .build
+	xgettext -L JavaScript --from-code=UTF-8 -k_ -o .build/deye.pot extension/*.js
+	xgettext -j --from-code=UTF-8 -o .build/deye.pot extension/schemas/*.gschema.xml
+	msgcmp extension/po/uk.po .build/deye.pot
+	GIO_USE_VFS=local GSETTINGS_BACKEND=memory DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent gjs -m tests/extension/unit.js
 
 test-extension-integration: ## Compare GJS with the CLI on private buses
 	$(GO) test -tags=integration,extension -count=1 -timeout=90s ./tests/extension ./internal/modbus
@@ -86,4 +90,4 @@ sim-list: ## List simulation scenarios
 
 clean: ## Remove generated binaries, coverage files and extension resources
 	rm -f extension/schemas/gschemas.compiled extension/locale/uk/LC_MESSAGES/deye-monitor.mo
-	rm -f .build/deye-monitor .build/deye-monitord .build/coverage.out .build/coverage.html .build/all.out
+	rm -f .build/deye.pot .build/deye-monitor .build/deye-monitord .build/coverage.out .build/coverage.html .build/all.out

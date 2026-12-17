@@ -108,8 +108,11 @@ func (h *harness) event(want string, interim ...string) object {
 	for {
 		view := decode[object](h.T, h.line(h.views))
 		state, _ := view["state"].(string)
-		if state != "snapshot" && (view["sim"] == true || view["load"] != nil) {
-			h.Fatalf("retained telemetry: %v", view)
+		if state != "snapshot" {
+			if view["sim"] == true || view["load"] != nil {
+				h.Fatalf("retained telemetry: %v", view)
+			}
+			h.alert(view, "")
 		}
 		if state == want {
 			return view
@@ -141,11 +144,29 @@ func (h *harness) state(name string, allowed ...string) string {
 	return ""
 }
 
-func (h *harness) check(owner, scenario string, seq int, reset bool) snapshot {
+func (h *harness) alert(view object, want string) {
+	h.Helper()
+	alerts, ok := view["alerts"].([]any)
+	if !ok || (want == "" && len(alerts) != 0) || (want != "" && len(alerts) != 1) {
+		h.Fatalf("%s #%v: alerts %v, want %q", view["state"], view["sequence"], view["alerts"], want)
+	}
+	if want == "" {
+		return
+	}
+	alert, _ := alerts[0].(object)
+	title, _ := alert["title"].(string)
+	body, _ := alert["body"].(string)
+	if alert["category"] != want || title == "" || body == "" || !strings.Contains(title+" "+body, "SIM") {
+		h.Fatalf("%s #%v: got %v, want SIM %s", view["owner"], view["sequence"], alert, want)
+	}
+}
+
+func (h *harness) check(owner, scenario string, seq int, reset bool, want string) snapshot {
 	h.Helper()
 	view := h.event("snapshot")
 	s := decode[snapshot](h.T, h.cli("status", "--json"))
 	s.compare(h.T, view, owner, scenario, seq)
+	h.alert(view, want)
 	if reset {
 		if s.Evaluated != nil || s.Grid != "unknown" || s.Health != "" || s.Transition != nil {
 			h.Fatalf("not reset: %+v", s)
@@ -164,7 +185,7 @@ func (h *harness) check(owner, scenario string, seq int, reset bool) snapshot {
 func (h *harness) playback() {
 	h.daemon()
 	const ref = "reference"
-	owner := h.check("", ref, 1, true).Owner
+	owner := h.check("", ref, 1, true, "").Owner
 	h.state(ref, "paused")
 	watch := h.command("deye-monitor", "watch", "--json", "--count", "15")
 	records := h.stream(watch)
@@ -172,12 +193,16 @@ func (h *harness) playback() {
 	if !baseline.Baseline || baseline.Owner != owner || baseline.Sequence != "1" {
 		h.Fatalf("bad watch baseline: %+v", baseline)
 	}
+	alerts := map[int]string{
+		4: "outage", 6: "voltage", 8: "reconnected",
+		19: "outage", 21: "voltage", 23: "reconnected",
+	}
 	seq := 1
 	for pass := range 2 {
 		if pass == 1 {
 			h.cli("sim", "play")
 			seq++
-			h.check(owner, ref, seq, true)
+			h.check(owner, ref, seq, true, "")
 			h.state(ref, "playing")
 			h.cli("sim", "pause")
 			h.state(ref, "paused")
@@ -185,7 +210,7 @@ func (h *harness) playback() {
 		for frame := 1; frame <= 14; frame++ {
 			h.cli("sim", "step")
 			seq++
-			s := h.check(owner, ref, seq, false)
+			s := h.check(owner, ref, seq, false, alerts[seq])
 			s.reference(h.T, frame)
 			if pass == 0 {
 				live := decode[snapshot](h.T, h.line(records))
@@ -205,21 +230,29 @@ func (h *harness) playback() {
 	}
 	h.cli("sim", "restart")
 	seq++
-	h.check(owner, ref, seq, true)
+	h.check(owner, ref, seq, true, "")
 	h.state(ref, "paused")
 	list := decode[struct{ Scenarios []string }](h.T, h.cli("sim", "list", "--json"))
 	if len(list.Scenarios) < 15 {
 		h.Fatalf("missing scenarios: %v", list.Scenarios)
 	}
+	// Frame numbers are relative to each scenario's empty reset.
+	transitions := map[string]map[int]string{
+		"outage":         {3: "outage"},
+		"voltage-return": {3: "voltage"},
+		"phase-loss":     {3: "voltage"},
+		"reconnection":   {3: "outage", 5: "voltage", 7: "reconnected"},
+		"reference":      {3: "outage", 5: "voltage", 7: "reconnected"},
+	}
 	for _, name := range list.Scenarios {
 		h.cli("sim", "select", name)
 		seq++
-		h.check(owner, name, seq, true)
+		h.check(owner, name, seq, true, "")
 		h.state(name, "paused")
-		for {
+		for frame := 1; ; frame++ {
 			h.cli("sim", "step")
 			seq++
-			h.check(owner, name, seq, false)
+			h.check(owner, name, seq, false, transitions[name][frame])
 			if h.state(name, "paused", "completed") == "completed" {
 				break
 			}
@@ -260,24 +293,30 @@ func (d *delayed) GetSnapshot() (protocol.Snapshot, *dbus.Error) {
 func (h *harness) replacement() {
 	const ref = "reference"
 	first := h.daemon()
-	view := h.check("", ref, 1, true)
+	view := h.check("", ref, 1, true, "")
 	owner := view.Owner
 	// Keep an independent CLI subscription alive through repeated disable/enable.
-	watch := h.command("deye-monitor", "watch", "--json", "--count", "7")
+	watch := h.command("deye-monitor", "watch", "--json", "--count", "8")
 	records := h.stream(watch)
-	for seq := 1; seq <= 7; seq++ {
+	for seq := 1; seq <= 8; seq++ {
+		// Reload onto retained confirmations #4 and #6, then receive #8 live.
+		reload := seq <= 6 && seq%2 == 0
 		if seq > 1 {
-			if seq%2 == 0 {
+			if reload {
 				h.control("stop")
 			}
 			h.cli("sim", "step")
 		}
 		s := decode[snapshot](h.T, h.line(records))
-		if seq > 1 && seq%2 == 0 {
+		if reload {
 			h.control("start")
 		}
 		if seq > 1 {
-			view = h.check(owner, ref, seq, false)
+			want := ""
+			if seq == 8 {
+				want = "reconnected"
+			}
+			view = h.check(owner, ref, seq, false, want)
 		}
 		if s.Owner != owner || s.Sequence != view.Sequence || s.Published != view.Published {
 			h.Fatalf("CLI watch interrupted: %+v", s)
@@ -308,14 +347,15 @@ func (h *harness) replacement() {
 	must(h.T, err)
 	h.event("absent")
 	h.daemon()
-	fresh := h.check("", ref, 1, true).Owner
+	fresh := h.check("", ref, 1, true, "").Owner
 	if fresh == owner {
 		h.Fatal("daemon reused owner")
 	}
+	h.cli("sim", "step")
+	h.check(fresh, ref, 2, false, "")
 	close(d.release)
 	must(h.T, old.Emit(protocol.Path, protocol.Monitor+"."+protocol.Updated, d.data))
-	h.cli("sim", "step")
-	h.check(fresh, ref, 2, false)
+	h.confirmOutage(fresh)
 	must(h.T, b.Process.Kill())
 	h.event("bus", "absent", "retry")
 	h.bus = testbus.New(h.T)
@@ -324,8 +364,16 @@ func (h *harness) replacement() {
 	must(h.T, os.Symlink(target, h.socket))
 	h.event("absent", "bus", "retry")
 	h.daemon()
-	owner = h.check("", ref, 1, true).Owner
+	owner = h.check("", ref, 1, true, "").Owner
 	h.cli("sim", "step")
-	h.check(owner, ref, 2, false)
+	h.check(owner, ref, 2, false, "")
+	h.confirmOutage(owner)
 	h.control("stop")
+}
+
+func (h *harness) confirmOutage(owner string) {
+	h.cli("sim", "step")
+	h.check(owner, "reference", 3, false, "")
+	h.cli("sim", "step")
+	h.check(owner, "reference", 4, false, "outage")
 }

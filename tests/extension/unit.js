@@ -1,6 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+import {Controller, notification} from '../../extension/controller.js';
 import {Monitor} from '../../extension/monitor.js';
 import {Presenter} from '../../extension/presentation.js';
 import {Stream} from '../../extension/snapshot.js';
@@ -292,3 +293,116 @@ for (const failure of ['subscription', 'timeout', 'disconnect', 'malformed']) {
     equal(bus.closed, true);
 }
 print('Cancellation, retries, owner replacement and repeated lifetimes passed');
+
+// Never use the default session backend, even if invoked outside Make.
+equal(GLib.getenv('GSETTINGS_BACKEND'), 'memory');
+const schemas = Gio.SettingsSchemaSource.new_from_directory('extension/schemas', null, false);
+const schema = schemas.lookup(metadata['settings-schema'], false);
+const settings = new Gio.Settings({settings_schema: schema});
+const threshold = 'low-battery-threshold';
+equal(settings.get_int(threshold), 15);
+for (const value of [-1, 0, 100, 101])
+    equal(schema.get_key(threshold).range_check(new GLib.Variant('i', value)), value >= 0 && value <= 100);
+for (const key of ['show-battery', 'show-direction', 'notify-outage', 'notify-voltage', 'notify-reconnected'])
+    equal(settings.get_boolean(key), true);
+for (const key of ['notifications', 'notify-simulation'])
+    equal(settings.get_boolean(key), false);
+const outage = 'grid unavailable';
+const disconnected = 'disconnected, cause unknown';
+const identity = s => s;
+function decide(from, to, overrides = {}) {
+    return notification({live: true, snapshot: {source: 'fixture', health: 'online', grid: to,
+        from, to, ...overrides}}, settings, identity);
+}
+equal(decide('connected', outage), null);
+settings.set_boolean('notifications', true);
+for (const [to, category] of [[outage, 'outage'], [waiting, 'voltage'], ['connected', 'reconnected']]) {
+    for (const from of [outage, waiting, 'connected', disconnected]) {
+        if (from === to) {
+            equal(decide(from, to), null);
+            continue;
+        }
+        const alert = decide(from, to);
+        equal(alert.category, category);
+        equal(alert.title.includes('SIM'), false);
+        equal(decide(from, to, {source: 'SIM:test'}), null);
+        settings.set_boolean(`notify-${category}`, false);
+        equal(decide(from, to), null);
+        settings.reset(`notify-${category}`);
+    }
+}
+for (const invalid of ['', 'unknown', 'future']) {
+    equal(decide(invalid, outage), null);
+    equal(decide('connected', invalid), null);
+}
+equal(decide('connected', disconnected), null);
+equal(decide('connected', outage, {grid: waiting}), null);
+equal(decide('connected', outage, {health: 'communication lost'}), null);
+settings.set_boolean('notify-simulation', true);
+const alerts = [], redraws = [];
+let fail = false;
+const controller = new Controller(settings, v => redraws.push(v), alert => {
+    alerts.push(alert);
+    if (fail)
+        throw new Error('synthetic delivery error');
+}, identity);
+const tracked = new Monitor(event => controller.accept(event), transport);
+const confirmation = {grid: outage, values: {LoadW: valid(42), BatteryPercent: valid(25),
+    ChargeW: valid(0), DischargeW: valid(42)}};
+for (let i = 0; i < 3; i++) {
+    const before = alerts.length;
+    tracked.start();
+    const bus = new Bus();
+    transport.ready(bus);
+    bus.appear(':1.1');
+    bus.signal(body('9007199254740992', confirmation));
+    bus.reply(body('9007199254740991', confirmation));
+    equal(alerts.length, before);
+    const next = body('9007199254740993', confirmation);
+    fail = i === 0;
+    bus.signal(next);
+    fail = false;
+    bus.signal(next);
+    equal(alerts.length, before + 1);
+    equal(alerts.at(-1).title.startsWith('SIM'), true);
+    equal(redraws.at(-1).marker, 'discharging');
+    settings.set_boolean('show-direction', false);
+    equal(redraws.at(-1).marker, null);
+    settings.set_int(threshold, 25);
+    equal(redraws.at(-1).marker, 'low');
+    settings.set_boolean('show-battery', false);
+    equal(redraws.at(-1).accessible.includes('battery'), false);
+    equal(redraws.at(-1).sim, true);
+    equal(redraws.at(-1).load, 42);
+    equal(redraws.at(-1).sequence, '9007199254740993');
+    for (const key of [threshold, 'show-battery', 'show-direction'])
+        settings.reset(key);
+    settings.set_boolean('notifications', false);
+    bus.signal(body('9007199254740994', confirmation));
+    settings.set_boolean('notifications', true);
+    bus.signal(body('9007199254740994', confirmation));
+    equal(bus.subscriptions, 1);
+    bus.appear(':1.2');
+    bus.signal(body('1', confirmation));
+    bus.reply(body('2', confirmation)); // newer getter, still historical
+    bus.signal(body('2', confirmation));
+    let n = 2;
+    for (const gap of [empty, {health: 'communication lost'}, {grid: 'unknown'}, {grid: 'future'}]) {
+        bus.signal(body(String(++n), gap));
+        bus.signal(body(String(++n), confirmation));
+    }
+    bus.signal(body(String(++n), {...confirmation, source: 'fixture'}));
+    equal(alerts.length, before + 1);
+    bus.signal(body(String(++n), {...confirmation, source: 'fixture'}));
+    n += 2;
+    bus.signal(body(String(n), {...confirmation, source: 'fixture'}));
+    tracked.stop();
+    bus.signal(body(String(++n), {...confirmation, source: 'fixture'}));
+    equal(alerts.length, before + 2);
+    equal(bus.subscriptions, 0);
+}
+controller.destroy();
+const rendered = redraws.length;
+settings.set_boolean('show-battery', false);
+equal(redraws.length, rendered);
+print('Settings, notifications, delivery failure, redraws and gap baselines passed');
