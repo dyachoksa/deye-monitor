@@ -4,7 +4,17 @@ import "testing"
 
 func TestConfiguration(t *testing.T) {
 	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "")
-	for _, args := range [][]string{nil, {"--simulate", "missing"}, {"--simulate", "reference", "extra"}, {"--interval", "0", "--simulate", "reference"}, {"--hardware"}, {"--interval", "bad"}} {
+	for _, args := range [][]string{
+		nil,
+		{"--simulate", "missing"},
+		{"--simulate", "reference", "extra"},
+		{"--interval", "0", "--simulate", "reference"},
+		{"--hardware"},
+		{"--modbus-tcp"},
+		{"--simulate", "reference", "--modbus-tcp"},
+		{"--simulate", "reference", "--simulate", "outage"},
+		{"--interval", "bad"},
+	} {
 		if code := run(args); code != 2 {
 			t.Errorf("%v: exit %d", args, code)
 		}

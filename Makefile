@@ -35,7 +35,7 @@ test-extension: ## Check metadata, decoding, presentation and lifecycle with GJS
 	GIO_USE_VFS=local DBUS_SESSION_BUS_ADDRESS= gjs -m tests/extension/unit.js
 
 test-extension-integration: ## Compare GJS with the CLI on private buses
-	$(GO) test -tags=integration,extension -count=1 -timeout=90s ./tests/extension
+	$(GO) test -tags=integration,extension -count=1 -timeout=90s ./tests/extension ./internal/modbus
 
 review-shell: build ## Exercise isolated Shell 51.2 with Bubblewrap; inspect .build captures
 	bash tests/shell/review.sh dark

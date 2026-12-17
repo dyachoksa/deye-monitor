@@ -61,6 +61,13 @@ equal(zero.fields.GridHz.current, null);
 equal(zero.fields.GridHz.observed, null);
 equal(zero.sim, true);
 equal(view({source: 'fixture'}).sim, false);
+const wall = 1800000000000;
+const numbers = Object.keys(zero.fields).filter(key => key !== 'RelayClosed');
+const poll = view({source: 'MODBUS-TCP', at: wall, relay: ['valid', wall, true],
+    values: Object.fromEntries(numbers.map(key => [key, ['valid', wall - 30, 0]]))});
+equal(poll.warning, null);
+equal(poll.fields.LoadW.text, '0 W · age 0.03 s');
+equal(poll.sim, false);
 const empty = {health: '', at: -1, grid: 'unknown', values: {}, relay: ['unavailable', -1, true]};
 equal(view(empty).status, 'Waiting for data');
 equal(view(empty).panel, '—');

@@ -53,7 +53,7 @@ export class Presenter {
         return this._value(watts, 'W', watts < 1 ? this._number : this._watts);
     }
 
-    _field(field) {
+    _field(field, sim) {
         const _ = this._;
         const {value, unit, quality, age} = field;
         const current = quality === 'valid' ? value : null;
@@ -67,7 +67,8 @@ export class Presenter {
         else {
             text = this._value(current, unit, unit === 'A' ? this._amps : this._number);
             if (age > 0)
-                text = format(_('{value} · retained {age}'), {value: text, age: this._seconds(age)});
+                text = format(sim ? _('{value} · retained {age}') : _('{value} · age {age}'),
+                                    {value: text, age: this._seconds(age)});
         }
         return {...field, current, text};
     }
@@ -83,8 +84,9 @@ export class Presenter {
         const fields = {};
         let partial = false;
         for (const [key, field] of Object.entries(snapshot.fields)) {
-            fields[key] = this._field(field);
-            partial ||= field.quality !== 'valid' || field.age > 0;
+            fields[key] = this._field(field, sim);
+            // A wall-clock observation can predate evaluation within the same poll.
+            partial ||= field.quality !== 'valid' || (sim && field.age > 0);
         }
         const [gridText, icon] = this._grids.get(grid) ?? this._grids.get('unknown');
         const load = fields.LoadW.current;

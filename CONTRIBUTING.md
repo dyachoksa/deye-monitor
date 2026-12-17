@@ -42,7 +42,7 @@ go tool cover -func=.build/all.out
 go run ./tools/sim reference
 ```
 
-`gofmt -l` should print nothing. Use `gofmt -w` on changed Go files. No golangci-lint version or configuration has been selected. Tests use a controlled clock and require no hardware or network. See the [simulator guide](docs/simulator.md) for focused checks.
+`gofmt -l` should print nothing. Use `gofmt -w` on changed Go files. No golangci-lint version or configuration has been selected. Tests need no hardware or external network. [Modbus tests](docs/modbus-tcp-adapter.md) use controlled time and handwritten frames; integration tests also require loopback TCP and private buses. Run `go test -race -count=20 -timeout=60s ./internal/modbus` and `make test-integration`. Keep synthetic profiles in `_test.go`, never in the daemon command. Cite model and revision evidence before proposing production ranges; do not submit private captures. See the [simulator guide](docs/simulator.md) for focused checks.
 
 The [client plan](docs/plans/0.3.0-command-line-client.md) explains the protocol split. Test the production command and complete reference on temporary buses with `go test -tags=integration -count=1 -timeout=90s -run '^TestCommandLine$' ./cmd/deye-monitor`. Repeat the [ordering and lifecycle tests](internal/client/integration_test.go) with `go test -race -tags=integration -count=5 -timeout=90s ./internal/client ./cmd/deye-monitor`. The command tests compile both binaries into a temporary directory. They exercise `cli.Run` in-process as well: ordinary Go coverage does not count code executed only in child binaries.
 

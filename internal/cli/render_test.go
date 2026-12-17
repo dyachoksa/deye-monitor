@@ -54,6 +54,19 @@ func renderRecord(t *testing.T, e client.Event, watch bool) map[string]any {
 	return record
 }
 
+func TestPollLatency(t *testing.T) {
+	e := renderFixture()
+	e.Snapshot.Source = "MODBUS-TCP"
+	e.Snapshot.AtMS = 1800000000000
+	e.Snapshot.Values["LoadW"] = protocol.Number{Quality: "valid", AtMS: e.Snapshot.AtMS - 30}
+	for _, verbose := range []bool{true, false} {
+		text := rendered(t, e, false, verbose, false)
+		if strings.Contains(text, "retained") || !strings.Contains(text, "age 30 ms") {
+			t.Fatal(text)
+		}
+	}
+}
+
 func TestRenderQuality(t *testing.T) {
 	e := renderFixture()
 	compact := rendered(t, e, false, false, false)

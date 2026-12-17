@@ -117,8 +117,9 @@ func render(out io.Writer, e client.Event, watch, verbose, asJSON bool) error {
 	if health == "" {
 		health = "waiting for data"
 	}
+	sim := strings.HasPrefix(s.Source, "SIM:")
 	fmt.Fprintf(&b, " | load: %s | grid: %s | SOC: %s | health: %s",
-		values["LoadW"].text(s.AtMS, false), strings.TrimPrefix(s.Grid, "grid "), values["BatteryPercent"].text(s.AtMS, false), health)
+		values["LoadW"].text(s.AtMS, false, sim), strings.TrimPrefix(s.Grid, "grid "), values["BatteryPercent"].text(s.AtMS, false, sim), health)
 	if change != nil {
 		label := "historical transition"
 		if change.Live {
@@ -135,7 +136,7 @@ func render(out io.Writer, e client.Event, watch, verbose, asJSON bool) error {
 				group = field.group
 				fmt.Fprintf(&b, "%s:\n", group)
 			}
-			fmt.Fprintf(&b, "  %s: %s\n", field.label, values[field.key].text(s.AtMS, true))
+			fmt.Fprintf(&b, "  %s: %s\n", field.label, values[field.key].text(s.AtMS, true, sim))
 		}
 	}
 	_, err := io.WriteString(out, b.String())
@@ -149,7 +150,7 @@ func formatMS(ms int64) string {
 	return fmt.Sprintf("%d ms", ms)
 }
 
-func (m measurement) text(evaluated int64, verbose bool) string {
+func (m measurement) text(evaluated int64, verbose, sim bool) string {
 	if !verbose && m.Quality != "valid" {
 		return "- (" + m.Quality + ")"
 	}
@@ -179,7 +180,10 @@ func (m measurement) text(evaluated int64, verbose bool) string {
 	if m.ObservedMS != nil && evaluated >= *m.ObservedMS {
 		delta := evaluated - *m.ObservedMS
 		age = formatMS(delta)
-		if delta > 0 && quality == "valid" {
+		if delta > 0 && quality == "valid" && !sim && !verbose {
+			return value + " (age " + age + ")"
+		}
+		if delta > 0 && quality == "valid" && sim {
 			if !verbose {
 				return value + " (retained, age " + age + ")"
 			}

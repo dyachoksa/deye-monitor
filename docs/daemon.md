@@ -1,6 +1,6 @@
 # Running deye-monitord
 
-The daemon is a foreground process for one Linux user session. **Simulation is the only selectable source.** No logger, credentials, root privileges or systemd manager are needed for foreground use. No adapter, hardware discovery, cloud access, persistent history or notifications are implemented. Device protocol, registers, voltage thresholds and installation-specific measurements remain unverified.
+The daemon is a foreground process for one Linux user session. **Simulation is the only selectable source.** No logger, credentials, root privileges or systemd manager are needed for foreground use. No live adapter configuration, hardware discovery, cloud access, persistent history or notifications are implemented. Device protocol, registers, voltage thresholds and installation-specific measurements remain unverified.
 
 ## Start and inspect
 
@@ -11,7 +11,7 @@ make build
 .build/deye-monitord --simulate reference --paused
 ```
 
-Without Make use `go run ./cmd/deye-monitord --simulate reference --paused`. For autoplay use `.build/deye-monitord --simulate reference` or `make daemon SCENARIO=phase-loss`. List names with `make sim-list`. `--interval 250ms` accelerates playback; the default is `5s`, minimum `1ms`. `--help` lists flags. There is no automatic source or fallback. Without `--simulate NAME`, with an unknown name or invalid flags, startup fails before connecting to the bus.
+Without Make use `go run ./cmd/deye-monitord --simulate reference --paused`. For autoplay use `.build/deye-monitord --simulate reference` or `make daemon SCENARIO=phase-loss`. List names with `make sim-list`. `--interval 250ms` accelerates playback; the default is `5s`, minimum `1ms`. `--help` lists flags. There is no automatic source or fallback. Without exactly one `--simulate NAME`, with an unknown name or invalid flags (including any hardware option), startup fails before connecting to the bus.
 
 In another terminal in the same session use the [CLI](cli.md):
 
@@ -48,7 +48,7 @@ One loop serializes control requests, the player, its processor and ordered sign
 
 - `SIM:` identifies all simulated data. Only the wall delay changes with `--interval`. Each observation, including a failed read, advances the five-second virtual timeline. Pause and completion freeze it indefinitely. The first observation is at virtual time zero. The last frame stays inspectable. Play at completion resets and replays.
 - Restart and selection pause and publish an empty snapshot, clearing history and pending confirmations. Missing readings and health are not fabricated. The first usable data establishes a baseline. The processor retains independent measurement times for partial updates. Communication loss changes health immediately; valid cached measurements expire at 15 virtual seconds. Recovery establishes a baseline, not an inferred transition. See [telemetry semantics](simulator.md#processing-contract).
-- `daemon.NewPolling` is a fixture-tested path for a future context-aware `telemetry.Source`, not a command option. Reads have four-second deadlines. On consecutive failures retry after 2, 4, then at most 8 five-second slots, calling `Processor.Age` on skipped slots. Success restores normal cadence. Source implementations must honor cancellation. This path never starts simulation.
+- `daemon.NewPolling` is tested with the [loopback Modbus source](modbus-tcp-adapter.md) after bus ownership, without Simulation1. It is a service constructor, not a command option. Reads have four-second deadlines. On consecutive failures retry after 2, 4, then at most 8 five-second slots, calling `Processor.Age` on skipped slots. Success restores normal cadence. Source implementations must honor cancellation. This path never starts simulation.
 
 Ctrl+C or SIGTERM cancels work, stops scheduling and closes the connection, releasing the name. No fork or per-client acquisition worker runs. Exit 0 means help or graceful shutdown, 2 means configuration error or occupied name, 1 means runtime failure (including a disconnected bus). `slog` writes startup, controls, health changes, confirmed transitions and shutdown to stderr. Simulated timeouts are not daemon failures. A missing bus is not evidence of a grid outage.
 

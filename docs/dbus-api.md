@@ -19,8 +19,8 @@ Fields in wire order:
 | --- | --- | --- |
 | `Sequence` | `string` | Decimal uint64 publication counter, scoped to the unique bus owner. |
 | `PublishedMS` | `int64` | Wall-clock Unix milliseconds at publication. |
-| `Source` | `string` | `SIM:<scenario>`, e.g. `SIM:reference`. |
-| `AtMS` | `int64` | Virtual evaluation time in milliseconds; `-1` for an empty snapshot. |
+| `Source` | `string` | `SIM:<scenario>` for playback; `MODBUS-TCP` for [offline polling tests](modbus-tcp-adapter.md). No endpoint or serial. |
+| `AtMS` | `int64` | Evaluation milliseconds (virtual for playback, Unix for polling); `-1` for an empty snapshot. |
 | `Health` | `string` | `""` before data, then `online` or `communication lost`. |
 | `Grid` | `string` | `unknown`, `connected`, `grid unavailable`, `voltage present, disconnected` or `disconnected, cause unknown`. |
 | `From`, `To` | `string` each | Previous and new confirmed grid states; both empty except on the confirming publication. |
@@ -30,7 +30,7 @@ Fields in wire order:
 `protocol.Number` (`(sxd)`) and `protocol.Relay` (`(sxb)`) contain, in order:
 
 1. `Quality` (`string`): `valid`, `stale`, `invalid` or `unavailable`. Only `valid` is current; zero and `false` can be valid. Stale values are historical only.
-2. `AtMS` (`int64`): individual observation time on the virtual clock, `-1` if missing. Time `0` is the first frame. Never compare virtual times with `PublishedMS`.
+2. `AtMS` (`int64`): individual observation time on the evaluation clock, `-1` if missing. Time `0` is the first simulated frame. Sequential reads may have distinct times in one poll. Never compare virtual times with `PublishedMS`.
 3. `Value`: `float64` for numbers, `bool` for the relay. Ignore this slot when invalid or unavailable; the payload alone is never a missing-value indicator. The processor rejects non-finite observations. Milliseconds since the Unix epoch (UTC) fit exactly in JavaScript numbers for these dates.
 
 `Values` uses the [telemetry names and units](simulator.md#processing-contract), with phase arrays expanded in L1–L3 order:
@@ -41,7 +41,7 @@ Fields in wire order:
 
 ## Simulation1
 
-This interface controls shared playback. Future non-simulation sources omit it. Paused startup publishes sequence `"1"` with the selected source, `AtMS = -1`, empty health and transition strings, `unknown` grid and all readings `unavailable`. Each frame or reset increments the sequence by one, even across scenario changes. Playback status is separate from telemetry.
+This interface controls shared playback. Polling services omit it. Paused startup publishes sequence `"1"` with the selected source, `AtMS = -1`, empty health and transition strings, `unknown` grid and all readings `unavailable`. Each frame or reset increments the sequence by one, even across scenario changes. Playback status is separate from telemetry.
 
 | Method | Outputs | Behavior |
 | --- | --- | --- |

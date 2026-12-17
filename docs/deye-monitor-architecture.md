@@ -37,6 +37,8 @@ Only the service talks to the logger. Opening a menu, starting a second client o
 
 The daemon owns one player including its processor and virtual clock. The initial and reset publications contain no measurements. Paused or completed playback does not age data. The service sequence survives scenario changes, independent of the processor sequence. A unique D-Bus owner scopes that sequence; clients must invalidate old subscriptions and in-flight replies on replacement. The timer waits one interval after work rather than queuing missed reads. Only wall-clock polling backs off; simulated failures consume frames on schedule.
 
+The [Modbus TCP adapter](modbus-tcp-adapter.md) has no production profile. Private-bus tests select `NewPolling` instead of playback and supply a test-only decoder. After ownership, a single loop calls the same `Processor.Poll` with wall-clock observations, or `Age` during backoff. Complete early blocks survive later failure without refreshing other readings. No Simulation1 is exported. Neither client opens a logger connection.
+
 For future hardware monitoring, the service owns the logger address, port, Modbus unit identifier, inverter profile, source selection and polling interval. The extension stores presentation and notification preferences in GSettings and exposes them through a Libadwaita preferences window. Changing the display leaves acquisition uninterrupted.
 
 ## Reading the top bar
@@ -89,7 +91,7 @@ Additional scenarios cover phase loss, a missing battery reading, a short read f
 
 ## Hardware validation boundary
 
-The reported logger firmware is DYDA_WiBLE_1.6.2. A firmware update was requested on 12 December 2026. Local Modbus TCP on port 502 is a candidate based on [community reports for this firmware family](https://github.com/davidrapan/ha-solarman/discussions/1159). Support on the target logger remains unverified.
+DYDA_WiBLE_1.6.2 is a historical report, not confirmed current firmware. A firmware update was requested on 12 December 2026. Local Modbus TCP on port 502 is a candidate based on [community reports for this firmware family](https://github.com/davidrapan/ha-solarman/discussions/1159). Support on the target logger remains unverified.
 
 Before relying on live readings, confirm the protocol and unit identifier with a successful read. Compare load power, units and flow directions against the inverter display. Verify relay and phase readings during naturally observed operating states and confirm which loads the installation measures. Keep unverified states explicitly unknown.
 

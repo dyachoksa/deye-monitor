@@ -19,7 +19,15 @@ func main() { os.Exit(run(os.Args[1:])) }
 
 func run(args []string) int {
 	flags := flag.NewFlagSet("deye-monitord", flag.ContinueOnError)
-	name := flags.String("simulate", "", "required simulation scenario (e.g. reference)")
+	var name string
+	selected := false
+	flags.Func("simulate", "required simulation `scenario` (e.g. reference)", func(value string) error {
+		if selected {
+			return errors.New("select a source only once")
+		}
+		name, selected = value, true
+		return nil
+	})
 	interval := flags.Duration("interval", telemetry.PollInterval, "wall time between simulated frames")
 	paused := flags.Bool("paused", false, "start before the first observation")
 	if err := flags.Parse(args); err != nil {
@@ -32,7 +40,7 @@ func run(args []string) int {
 		slog.Error("unexpected positional arguments")
 		return 2
 	}
-	service, err := daemon.NewSimulation(*name, *interval, *paused)
+	service, err := daemon.NewSimulation(name, *interval, *paused)
 	if err != nil {
 		slog.Error("invalid configuration", "error", err)
 		return 2

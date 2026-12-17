@@ -13,7 +13,7 @@ Target and tested environment: GNOME Shell and `gnome-extensions` 51.2, GJS 1.90
 | Lightning bolt | Voltage present, disconnected. The relay has not closed. |
 | Stop square | Disconnected, cause unknown. |
 | Question mark | Connection unknown; also the icon fallback. Read the text for the actual state. |
-| `Partial` | Online with at least one missing, rejected, expired or retained field. Inspect individual rows. |
+| `Partial` | Online with at least one missing, rejected or expired field, or a retained simulation field. Inspect individual rows. |
 | `Link lost` | Communication lost, **not** a grid determination. Valid retained values can still be shown. |
 | `—` instead of watts | No current load. A real zero is `0 W`. |
 
@@ -22,7 +22,9 @@ The symbolic icons use the Shell theme; color is not required. The accessible na
 - **Overview:** full source, telemetry, grid, total active load, battery charge (%) and solar generation (W).
 - **Load by phase:** L1, L2, L3 active W. **Grid:** separate nonnegative import/export W, open/closed relay, L1/L2/L3 input V and Hz. The client applies no voltage thresholds.
 - **Battery:** V, signed A (positive discharge, negative charge), separate nonnegative charging and discharging W.
-- **Snapshot:** evaluation time in virtual seconds for simulation and the service sequence. Compare the same sequence and service instance with `deye-monitor status --verbose`. The publication time in that command is Unix wall time, not the simulation clock.
+- **Snapshot:** evaluation time (virtual seconds for simulation, Unix milliseconds for polling) and the service sequence. Compare the same sequence and service instance with `deye-monitor status --verbose`. The publication time in that command is Unix wall time, not the simulation clock.
+
+[Loopback polling tests](modbus-tcp-adapter.md) compare the production GJS view model to CLI JSON, not rendered Shell pixels. For non-SIM snapshots a positive age alone does not imply partial data: sequential reads can finish milliseconds apart. The menu shows `age` instead of inferring retention.
 
 Valid means current by the daemon's rules. `retained 5 s` means evaluated 5 seconds after that field was observed, not 5 seconds since opening the menu. Only the difference of those two snapshot timestamps is used. `0 s` is real; `-1` on the wire means missing. Missing fields show `—`, invalid fields `Rejected`, stale fields `Expired` without historical payload. Other fields remain independent. No ticking ages, local expiration or guessed playback state. A paused or completed simulator can be silent indefinitely.
 

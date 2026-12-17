@@ -1,6 +1,6 @@
 # deye-monitor command-line client
 
-`deye-monitor` reads the same [session D-Bus snapshots](dbus-api.md) as the [GNOME Shell extension](gnome-shell-extension.md#manual-comparison-in-the-test-session). Only `deye-monitord` runs playback and evaluates measurements. This milestone has **simulation only**. No hardware, graphical desktop, root, systemd or cloud account is needed. No command starts the service or substitutes another data source.
+`deye-monitor` reads the same [session D-Bus snapshots](dbus-api.md) as the [GNOME Shell extension](gnome-shell-extension.md#manual-comparison-in-the-test-session). Only `deye-monitord` runs playback and evaluates measurements. Only simulation is selectable in the daemon executable. [Adapter tests](modbus-tcp-adapter.md) exercise this same CLI with a non-SIM service. No hardware, graphical desktop, root, systemd or cloud account is needed. No command starts the service or substitutes another data source.
 
 ## Start here
 
@@ -72,9 +72,9 @@ Solar:
 
 Values display up to two decimal places; use [JSON](cli-json.md) for full precision. Import/export and charging/discharging are separate nonnegative magnitudes. Positive A is discharge, negative A charge. Zero import can mean solar covers the load. Neither battery supply nor zero import says whether the relay is open.
 
-- `valid` includes zero watts and an open (`false`) relay. `retained` means the reading predates evaluation but remains valid according to the daemon.
+- `valid` includes zero watts and an open (`false`) relay. In simulation `retained` means the reading predates evaluation but remains valid. Polling shows positive age without that label because sequential observations can differ within a single poll.
 - `- (unavailable)` means missing; `- (invalid)` means rejected. Neither shows a numeric payload. `- (stale)` means expired. Verbose mode can show `1200 W (stale, historical, age 15000 ms)`; this is not a current reading.
-- Published is wall-clock Unix milliseconds. Evaluated and observation times are on the simulation clock, starting at zero. Age is their difference, not time since publication. Missing times show `-`. Pausing or completing freezes ages. The CLI never expires readings itself.
+- Published is wall-clock Unix milliseconds. Evaluated and observation times are virtual milliseconds starting at zero for simulation, Unix milliseconds for polling. Age is their difference, not time since publication. Missing times show `-`. Pausing or completing freezes ages. The CLI never expires readings itself.
 - The five daemon grid states display as `connected`, `unavailable`, `voltage present, disconnected`, `disconnected, cause unknown` and `unknown`. `unavailable` is the daemon's grid outage state. Voltage returning does not mean relay closure. Health is independent: `online`, `communication lost` or `waiting for data` (service available but no telemetry yet).
 
 Examples from reference startup, 5 s, 15 s, 40 s and 50 s, then the fourth `partial` frame:

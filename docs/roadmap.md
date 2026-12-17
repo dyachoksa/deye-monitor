@@ -1,6 +1,6 @@
 # Deye Monitor roadmap
 
-**Current stage — 0.4.0 GNOME Shell extension verified on isolated Shell 51.2.** The next target is the 0.5.0 read-only adapter. Milestone completion is separate from publication; no release dates have been set.
+**Current stage — 0.5.0 offline adapter checks passed; production mapping blocked.** See the [evidence and limits](modbus-tcp-adapter.md). Milestone completion is separate from publication; no release dates have been set.
 
 ## Milestones
 
@@ -10,7 +10,7 @@
 | 0.2.0 | Complete | Go daemon, session D-Bus and systemd user service | A client can receive a snapshot, follow updates and reconnect after a service restart. Polling stops cleanly on shutdown. |
 | 0.3.0 | Complete | Command-line client | The CLI displays current values, follows changes, explains unavailable data and controls simulation playback. |
 | 0.4.0 | Complete | GNOME Shell extension | The top bar and menu agree with the CLI on GNOME Shell 51.2. Simulation is visible and disabling the extension releases its resources. |
-| 0.5.0 | Planned | Read-only Modbus TCP adapter | The adapter decodes fixture data, handles partial reads and timeouts, and connects to the same processing path as the simulator. Live compatibility remains provisional. |
+| 0.5.0 | Offline verified; model profile open | Read-only Modbus TCP adapter | The adapter decodes fixture data, handles partial reads and timeouts, and connects to the same processing path as the simulator. Live compatibility remains provisional. |
 | 0.6.0 | Planned | Notifications and preferences | Each confirmed transition produces at most one enabled alert. Lost communication cannot trigger an outage alert. Display changes leave polling uninterrupted. |
 | 0.7.0 | Planned | Hardware validation and reliability | Read-only observations confirm the logger protocol, load measurement, relay state, phase voltage and power directions on the target installation. Recovery after communication loss is documented. |
 | 1.0.0 | Planned | First stable release | Installation and upgrade steps are reproducible, supported hardware and limitations are documented, and the public interfaces and release checks are defined. |
@@ -24,6 +24,8 @@ The [0.2.0 daemon](daemon.md) exposes [Monitor1 and Simulation1](dbus-api.md). [
 The [0.3.0 client](cli.md) provides status, detailed measurements, diagnostics, watch, [JSON streams](cli-json.md) and simulation controls. [End-to-end tests](../cmd/deye-monitor/integration_test.go) exercise the compiled CLI, all 15 scenarios, the full 14-frame reference and daemon restarts. [Client tests](../internal/client/integration_test.go) cover delayed replies, owner replacement, cancellation and bus recovery. See the [implementation plan](plans/0.3.0-command-line-client.md).
 
 The [0.4.0 extension](gnome-shell-extension.md) passed [GJS fixtures](../tests/extension/unit.js) and [CLI comparisons](../tests/extension/integration_test.go) across all scenarios. [Isolated GNOME Shell 51.2 review](../tests/shell/review.sh) verified rendered states, SIM, keyboard operation and three disable/enable cycles per appearance with connection release. See [scope and remaining desktop checks](gnome-shell-extension.md#actual-shell-review) and the [plan](plans/0.4.0-gnome-shell-extension.md).
+
+The [0.5.0 plan](plans/0.5.0-read-only-modbus-tcp-adapter.md) separates handwritten synthetic decoding, partial reads and deadline tests from loopback polling through the shared processor, private bus, CLI and GJS. All three offline checks passed. No authoritative target register mapping or live configuration is available. This is not a hardware compatibility claim or release.
 
 The [reference scenario](deye-monitor-architecture.md#reference-scenario--outage-recovery-and-lost-telemetry) connects the simulator, daemon and client milestones. Work on notifications and preferences can proceed while hardware access is pending.
 

@@ -53,7 +53,7 @@ The [native extension](docs/gnome-shell-extension.md) shows a grid icon, `SIM` a
 
 See the guide for optional per-user installation, removal and side-by-side verification. `make check-extension` runs GJS and private-bus comparisons. `make review-shell` exercises an isolated Shell with virtual displays on supported development hosts. Neither installs the extension on your desktop.
 
-The planned read-only adapter will supply measurements after protocol and hardware validation.
+The [read-only Modbus TCP adapter](docs/modbus-tcp-adapter.md) runs against synthetic fixtures and a loopback logger in tests (`go test ./internal/modbus`, `make test-integration`). No production register map or logger option is enabled. Only simulation is selectable; fixture results are not Deye compatibility evidence.
 
 See the [architecture overview](docs/deye-monitor-architecture.md) for the data flow and simulation scenarios.
 

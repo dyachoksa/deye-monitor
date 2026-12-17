@@ -27,7 +27,7 @@ Only the daemon may read from the logger. Do not issue inverter writes, change d
 
 Keep units, timestamps and validity explicit. Convert raw values once at the adapter boundary. A valid zero, a missing reading and an expired reading have different meanings. Keep grid interpretation in the daemon so the CLI and extension agree even after a partial read.
 
-Treat protocol details as provisional until verified. Record the device model, firmware, units and observed behavior when documenting a compatibility claim. Simulator output cannot establish hardware compatibility.
+Treat protocol details as provisional until verified. Record the device model, firmware, units and observed behavior when documenting a compatibility claim. Neither simulator output nor [synthetic Modbus fixtures](modbus-tcp-adapter.md) establish compatibility. Keep fixed read plans private and justify every wire range, direction, scale and invalid code independently. Test handwritten ADUs, partial acquisition and cancellation with a shared deadline. Do not add arbitrary register access or infer retention from positive wall-clock age.
 
 ## GNOME Shell
 
