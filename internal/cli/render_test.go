@@ -92,6 +92,39 @@ func TestRenderQuality(t *testing.T) {
 	}
 }
 
+func TestRenderMissingPhases(t *testing.T) {
+	e := renderFixture()
+	e.Snapshot.Health, e.Snapshot.Grid = "online", "voltage present, disconnected"
+	at := e.Snapshot.AtMS
+	e.Snapshot.Values["GridV2"] = protocol.Number{Quality: "valid", AtMS: at, Value: 0}
+	compact := rendered(t, e, false, false, false)
+	jsonBefore := rendered(t, e, false, false, true)
+	if strings.Contains(rendered(t, e, false, true, false), "Missing phases") {
+		t.Fatal("inferred phase loss without a mask")
+	}
+	for mask, want := range map[float64]string{2: "L2", 5: "L1, L3", 6: "L2, L3"} {
+		e.Snapshot.Values["MissingPhaseMask"] = protocol.Number{Quality: "valid", AtMS: at, Value: mask}
+		for _, watch := range []bool{false, true} {
+			if text := rendered(t, e, watch, true, false); !strings.Contains(text, "Missing phases: "+want+"\n") {
+				t.Error(text)
+			}
+		}
+		if rendered(t, e, false, false, false) != compact || rendered(t, e, false, false, true) != jsonBefore {
+			t.Fatal("mask changed compact or JSON output")
+		}
+	}
+	for _, n := range []protocol.Number{
+		{Quality: "stale", AtMS: at, Value: 2}, {Quality: "valid", AtMS: at - 1, Value: 2},
+		{Quality: "valid", AtMS: at, Value: 0}, {Quality: "valid", AtMS: at, Value: 7},
+		{Quality: "valid", AtMS: at, Value: 1.5},
+	} {
+		e.Snapshot.Values["MissingPhaseMask"] = n
+		if strings.Contains(rendered(t, e, false, true, false), "Missing phases") {
+			t.Errorf("displayed invalid mask %+v", n)
+		}
+	}
+}
+
 func TestRenderSchema(t *testing.T) {
 	e := renderFixture()
 	e.Baseline = true

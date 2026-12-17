@@ -49,7 +49,7 @@ See the [simulator guide](docs/simulator.md) for scenarios, controls and measure
 
 ## Monitor from GNOME Shell 51.2
 
-The [native extension](docs/gnome-shell-extension.md) shows a grid icon, `SIM` and total load in the top bar. Open the menu for battery charge, phase readings, power flows and measurement quality. A lost link is not a grid outage. The extension reads the same snapshots directly over D-Bus, without the CLI, and never starts the daemon.
+The [native extension](docs/gnome-shell-extension.md) shows grid or communication status, inverter-visible load, battery level and direction, plus a `SIM` badge during playback. Open the menu for phase readings, power flows and measurement quality. Run `make extension-resources` before copying the extension to compile its settings and Ukrainian translations. The low-charge indicator defaults to 15%. A lost link is not a grid outage. The extension reads the same snapshots directly over D-Bus, without the CLI, and never starts the daemon.
 
 See the guide for optional per-user installation, removal and side-by-side verification. `make check-extension` runs GJS and private-bus comparisons. `make review-shell` exercises an isolated Shell with virtual displays on supported development hosts. Neither installs the extension on your desktop.
 

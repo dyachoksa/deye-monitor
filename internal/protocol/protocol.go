@@ -4,11 +4,12 @@ package protocol
 import "github.com/godbus/dbus/v5"
 
 const (
-	Name                       = "dev.sdyachok.DeyeMonitor"
-	Path       dbus.ObjectPath = "/dev/sdyachok/DeyeMonitor"
-	Monitor                    = Name + ".Monitor1"
-	Simulation                 = Name + ".Simulation1"
-	Updated                    = "SnapshotUpdated"
+	Name                             = "dev.sdyachok.DeyeMonitor"
+	Path             dbus.ObjectPath = "/dev/sdyachok/DeyeMonitor"
+	Monitor                          = Name + ".Monitor1"
+	Simulation                       = Name + ".Simulation1"
+	Updated                          = "SnapshotUpdated"
+	MissingPhaseMask                 = "MissingPhaseMask"
 )
 
 // Field order is part of the Monitor1 wire contract.

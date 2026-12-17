@@ -97,7 +97,9 @@ const partial = {at: 20000, values: {
 }, relay: ['invalid', 0, true]};
 const v = view(partial);
 equal(v.warning, 'partial');
-equal(v.panel, '1.2 kW');
+equal(v.panel, '1.20 kW');
+equal(v.percent, '—');
+equal(v.marker, null);
 equal(v.fields.LoadW.text, '1,200 W · retained 20 s');
 equal(v.fields.GridV1.age, 1000);
 equal(v.fields.BatteryPercent.text, 'Expired');
@@ -117,10 +119,36 @@ equal(expired.panel, '—');
 equal(expired.fields.BatteryA.text, '+5 A');
 equal(expired.fields.BatteryPercent.text, '9%');
 equal(presenter.power(999), '999 W');
-equal(presenter.power(1000), '1.0 kW');
+equal(presenter.power(1000), '1.00 kW');
+equal(presenter.power(1240), '1.24 kW');
 equal(presenter.power(0.1), '0.1 W');
 equal(presenter.power(0.0001) !== '0 W', true);
-equal(new Presenter(s => s, 'de-DE').power(1200), '1,2 kW');
+equal(new Presenter(s => s, 'de-DE').power(1200), '1,20 kW');
+equal(view(empty).icon, 'initializing');
+equal(lost.icon, 'logger-offline');
+equal(presenter.view({state: 'absent'}).icon, 'service-unavailable');
+equal(presenter.view({state: 'absent'}).percent, '—');
+const valid = value => ['valid', 0, value];
+const waiting = 'voltage present, disconnected';
+for (const mask of [valid(0), valid(7), valid(1.5), ['valid', -1, 1], ['stale', 0, 2]])
+    equal(view({grid: waiting, values: {MissingPhaseMask: mask}}).icon, 'grid-waiting');
+const phase = {grid: waiting, values: {MissingPhaseMask: valid(5)}};
+equal(view(phase).icon, 'phase-loss');
+equal(view(phase).gridText, 'Phase loss: L1, L3');
+equal(view({...phase, grid: 'unknown'}).icon, 'grid-unknown');
+equal(view({...phase, health: 'communication lost'}).icon, 'logger-offline');
+for (const [soc, charge, discharge, marker] of [
+    [0, 0, 0, 'low'], [15, 0, 200, 'low'], [16, 0, 200, 'discharging'],
+    [12, 50, 0, 'charging'], [65, 0, 0, null], [65, 10, 20, null], [100, 0, 0, null],
+]) {
+    const battery = view({values: {BatteryPercent: valid(soc), ChargeW: valid(charge), DischargeW: valid(discharge)}});
+    equal(battery.marker, marker);
+    equal(battery.percent, `${soc}%`);
+    equal(battery.accessible.includes(battery.batteryState), true);
+}
+const snapshot = new Stream().accept(body('1', {values: {BatteryPercent: valid(25), ChargeW: valid(10)}}));
+equal(presenter.view({state: 'snapshot', snapshot}).marker, null);
+equal(presenter.view({state: 'snapshot', snapshot}, 25).marker, 'low');
 print('Metadata, wire, ordering and presentation passed');
 
 // Keep callbacks after cancellation so the test can deliberately deliver them late.

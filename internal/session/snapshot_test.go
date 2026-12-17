@@ -88,6 +88,12 @@ func TestMethods(t *testing.T) {
 	if s, e := m.GetSnapshot(); e != nil || s.From != "connected" || s.To != "grid unavailable" || s.Grid != s.To {
 		t.Fatal(s, e)
 	}
+	if sim.SelectScenario("phase-loss") != nil || sim.Step() != nil || sim.Step() != nil {
+		t.Fatal("phase-loss playback")
+	}
+	if s, e := m.GetSnapshot(); e != nil || s.AtMS != 5000 || s.Values["MissingPhaseMask"] != (Number{Quality: "valid", AtMS: 5000, Value: 2}) {
+		t.Fatal(s, e)
+	}
 	if sim.Restart() != nil || sim.SelectScenario("partial") != nil {
 		t.Fatal("reset")
 	}

@@ -1,4 +1,5 @@
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
@@ -104,31 +105,102 @@ function buildMenu(menu) {
     };
 }
 
+function buildPanel(button, directory) {
+    const center = Clutter.ActorAlign.CENTER;
+    const icons = new Map();
+    function symbol(name) {
+        if (!icons.has(name)) {
+            const file = directory.get_child(`deye-${name}-symbolic.svg`);
+            icons.set(name, new Gio.FileIcon({file}));
+        }
+        return icons.get(name);
+    }
+    const box = new St.BoxLayout({style_class: 'deye-panel'});
+    button.add_child(box);
+    const sim = new St.Label({text: _('SIM'), style_class: 'deye-sim', y_align: center});
+    const state = new St.Icon({fallback_icon_name: 'dialog-question-symbolic', y_align: center});
+    const fitPanel = () => {
+        const narrow = Main.layoutManager.primaryMonitor?.width <= 1100;
+        box.style_class = narrow ? 'deye-panel deye-compact' : 'deye-panel';
+    };
+    Main.layoutManager.connectObject('monitors-changed', fitPanel, button);
+    fitPanel();
+    box.connect('style-changed', () => {
+        // The panel can change foreground independently of the desktop preference.
+        const {red, green, blue} = box.get_theme_node().get_foreground_color();
+        if (0.2126 * red + 0.7152 * green + 0.0722 * blue < 128)
+            state.add_style_pseudo_class('light-panel');
+        else
+            state.remove_style_pseudo_class('light-panel');
+    });
+    const power = new St.BoxLayout({style_class: 'deye-measure'});
+    const load = new St.Label({y_align: center});
+    power.add_child(new St.Icon({gicon: symbol('load'), style_class: 'deye-symbol', y_align: center}));
+    power.add_child(load);
+    const storage = new St.BoxLayout({style_class: 'deye-measure'});
+    const marker = new St.Icon({style_class: 'deye-marker', y_align: center});
+    const battery = new St.DrawingArea({name: 'deye-battery', style_class: 'deye-battery', y_align: center});
+    const percent = new St.Label({y_align: center});
+    for (const child of [marker, battery, percent])
+        storage.add_child(child);
+    for (const child of [sim, state, power, storage])
+        box.add_child(child);
+
+    let soc = null;
+    battery.connect('repaint', area => {
+        const cr = area.get_context();
+        const [width, height] = area.get_surface_size();
+        const color = area.get_theme_node().get_foreground_color();
+        cr.scale(width / 22, height / 14);
+        cr.setSourceRGBA(color.red / 255, color.green / 255, color.blue / 255, color.alpha / 255);
+        cr.setLineWidth(1.8);
+        cr.arc(16.8, 2.2, 1.2, -Math.PI / 2, 0);
+        cr.arc(16.8, 11.8, 1.2, 0, Math.PI / 2);
+        cr.arc(2.2, 11.8, 1.2, Math.PI / 2, Math.PI);
+        cr.arc(2.2, 2.2, 1.2, Math.PI, Math.PI * 1.5);
+        cr.closePath();
+        cr.stroke();
+        cr.rectangle(20, 4.5, 2, 5);
+        if (soc > 0)
+            cr.rectangle(3.2, 3.2, 12.6 * soc / 100, 7.6);
+        cr.fill();
+        cr.$dispose();
+    });
+    return view => {
+        sim.visible = view.sim;
+        state.style_class = `deye-symbol deye-${view.icon}`;
+        state.gicon = symbol(view.icon);
+        load.text = view.panel;
+        // Reserve the marker slot so charging changes don't shift the grid icon.
+        marker.gicon = view.marker ? symbol(view.marker) : null;
+        if (soc !== view.soc) {
+            soc = view.soc;
+            battery.queue_repaint();
+        }
+        percent.text = view.percent;
+        button.accessible_name = view.accessible;
+    };
+}
+
 export default class DeyeMonitor extends Extension {
     enable() {
         try {
             const button = new PanelMenu.Button(0.5, _('Deye Monitor'));
             this._button = button;
-            const box = new St.BoxLayout({style_class: 'panel-status-indicators-box'});
-            button.add_child(box);
-            const icon = new St.Icon({style_class: 'system-status-icon',
-                fallback_icon_name: 'dialog-question-symbolic'});
-            const sim = new St.Label({text: _('SIM'), y_align: Clutter.ActorAlign.CENTER});
-            const load = new St.Label({y_align: Clutter.ActorAlign.CENTER});
-            const badge = new St.Label({y_align: Clutter.ActorAlign.CENTER});
-            for (const child of [icon, sim, load, badge])
-                box.add_child(child);
-            const update = buildMenu(button.menu);
+            const panel = buildPanel(button, this.dir.get_child('icons'));
+            const menu = buildMenu(button.menu);
             const presenter = new Presenter(_);
+            const settings = this.getSettings();
+            let latest = {state: 'connecting'};
+            const render = () => {
+                const view = presenter.view(latest, settings.get_int('low-battery-threshold'));
+                panel(view);
+                menu(view);
+            };
+            settings.connectObject('changed::low-battery-threshold', render, button);
             this._monitor = new Monitor(event => {
-                const view = presenter.view(event);
-                icon.icon_name = view.icon;
-                sim.visible = view.sim;
-                load.text = view.panel;
-                badge.text = view.badge ?? '';
-                badge.visible = Boolean(view.badge);
-                button.accessible_name = view.accessible;
-                update(view);
+                latest = event;
+                render();
             });
             Main.panel.addToStatusArea(this.uuid, button, 0, 'right');
             this._monitor.start();

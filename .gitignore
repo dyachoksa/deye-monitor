@@ -20,6 +20,10 @@ coverage.xml
 *.coverprofile
 profile.cov
 
+# Compiled GNOME Shell extension resources
+/extension/schemas/gschemas.compiled
+/extension/locale/*/LC_MESSAGES/*.mo
+
 # Dependency directories (remove the comment below to include it)
 # vendor/
 

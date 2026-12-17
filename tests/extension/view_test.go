@@ -76,6 +76,10 @@ func (s snapshot) compare(t *testing.T, view object, owner, scenario string, seq
 		"published": float64(s.Published), "evaluated": millis(s.Evaluated), "health": s.Health,
 		"grid": s.Grid, "sim": true, "load": current(s.Measurements["LoadW"]),
 	})
+	match(t, label, view, object{"soc": current(s.Measurements["BatteryPercent"])})
+	if scenario == "phase-loss" && s.Grid == voltage {
+		match(t, label, view, object{"icon": "phase-loss", "gridText": "Phase loss: L2"})
+	}
 	var warning any
 	if s.Health == "communication lost" {
 		warning = "lost"

@@ -6,7 +6,7 @@ export SCENARIO
 
 .DEFAULT_GOAL := help
 .PHONY: help build fmt fmt-check vet lint test test-race coverage coverage-html check sim sim-list daemon cli test-integration test-integration-race clean
-.PHONY: check-extension test-extension test-extension-integration review-shell
+.PHONY: extension-resources check-extension test-extension test-extension-integration review-shell
 
 help: ## Show available development commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  make %-16s %s\n", $$1, $$2}' Makefile
@@ -28,19 +28,25 @@ test-integration: ## Include daemon and client tests on private session buses
 test-integration-race: ## Include private-bus tests under the race detector
 	$(GO) test -race -tags=integration -count=1 -timeout=90s ./...
 
-check-extension: test-extension test-extension-integration ## Run both headless extension suites (not Shell)
+extension-resources: ## Compile local extension settings and Ukrainian translations
+	glib-compile-schemas --strict extension/schemas
+	mkdir -p extension/locale/uk/LC_MESSAGES
+	msgfmt --check -o extension/locale/uk/LC_MESSAGES/deye-monitor.mo extension/po/uk.po
 
-test-extension: ## Check metadata, decoding, presentation and lifecycle with GJS
+check-extension: extension-resources test-extension test-extension-integration ## Run both headless extension suites (not Shell)
+
+test-extension: extension-resources ## Check metadata, decoding, presentation and lifecycle with GJS
 	@command -v gjs >/dev/null || { echo 'Install GJS to test the extension.' >&2; exit 1; }
 	GIO_USE_VFS=local DBUS_SESSION_BUS_ADDRESS= gjs -m tests/extension/unit.js
 
 test-extension-integration: ## Compare GJS with the CLI on private buses
 	$(GO) test -tags=integration,extension -count=1 -timeout=90s ./tests/extension ./internal/modbus
 
-review-shell: build ## Exercise isolated Shell 51.2 with Bubblewrap; inspect .build captures
+review-shell: extension-resources build ## Exercise isolated Shell 51.2 with Bubblewrap; inspect .build captures
 	bash tests/shell/review.sh dark
 	bash tests/shell/review.sh light
 	bash tests/shell/review.sh contrast
+	bash tests/shell/review.sh uk
 
 fmt: ## Format Go sources in place
 	$(GOFMT) -w .
@@ -78,5 +84,6 @@ sim: ## Run the reference scenario or set SCENARIO=outage
 sim-list: ## List simulation scenarios
 	@$(GO) run ./tools/sim --list
 
-clean: ## Remove generated binary and coverage files
+clean: ## Remove generated binaries, coverage files and extension resources
+	rm -f extension/schemas/gschemas.compiled extension/locale/uk/LC_MESSAGES/deye-monitor.mo
 	rm -f .build/deye-monitor .build/deye-monitord .build/coverage.out .build/coverage.html .build/all.out

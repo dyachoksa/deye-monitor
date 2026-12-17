@@ -26,8 +26,9 @@ type Snapshot struct {
 	At       time.Time
 	Health   Health
 	Measurements
-	Grid   GridState
-	Change Transition
+	Grid             GridState
+	MissingPhaseMask uint8 // L1, L2, L3 in bits 0–2; zero means no phase loss reported.
+	Change           Transition
 }
 
 // Processor is owned by one polling loop. now is sampled after each read.
@@ -71,7 +72,10 @@ func (p *Processor) publish(in Measurements, health Health, polled bool) Snapsho
 	prev := p.last
 	s := Snapshot{Source: p.source.ID(), Sequence: prev.Sequence + 1, At: now, Health: health, Measurements: prev.Measurements}
 	s.update(in, now, p.policy.FreshFor)
-	s.Grid = p.policy.evaluate(s.Measurements)
+	s.Grid, s.MissingPhaseMask = p.policy.evaluate(s.Measurements)
+	if health != Online {
+		s.MissingPhaseMask = 0
+	}
 	if health != Online || s.Grid == Unknown || now.Sub(prev.RelayClosed.At) >= p.policy.FreshFor {
 		p.transitions = tracker{}
 	}
@@ -83,7 +87,8 @@ func (p *Processor) publish(in Measurements, health Health, polled bool) Snapsho
 				evidence.GridV[i] = Reading[float64]{}
 			}
 		}
-		if s.RelayClosed.At.After(prev.RelayClosed.At) && p.policy.evaluate(evidence) == s.Grid {
+		observed, _ := p.policy.evaluate(evidence)
+		if s.RelayClosed.At.After(prev.RelayClosed.At) && observed == s.Grid {
 			s.Change = p.transitions.observe(s.Grid, p.policy.Confirmations)
 		} else {
 			p.transitions = tracker{baseline: p.transitions.baseline}

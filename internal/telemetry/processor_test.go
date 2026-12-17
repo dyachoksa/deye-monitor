@@ -102,6 +102,57 @@ func TestGridEvidence(t *testing.T) {
 	}
 }
 
+func TestMissingPhaseMask(t *testing.T) {
+	policy := DefaultPolicy()
+	policy.AbsentMaxV, policy.PresentMinV = 5, 200
+	for _, tc := range []struct {
+		volts  [3]float64
+		closed bool
+		want   uint8
+	}{
+		{[3]float64{5, 200, 0}, false, 5},
+		{[3]float64{200, 5, 6}, false, 2},
+		{[3]float64{0, 199, 0}, false, 0},
+		{[3]float64{0, 0, 0}, false, 0},
+		{[3]float64{200, -1, math.NaN()}, false, 0},
+		{[3]float64{200, 0, -1}, false, 2},
+		{[3]float64{200, 0, 0}, true, 0},
+	} {
+		f, p := setup(t, policy)
+		f.in.RelayClosed = Sample(tc.closed, f.now)
+		for i, v := range tc.volts {
+			f.in.GridV[i] = Sample(v, f.now)
+		}
+		if s, _ := p.Poll(t.Context()); s.MissingPhaseMask != tc.want {
+			t.Errorf("%+v: got mask %d", tc, s.MissingPhaseMask)
+		}
+	}
+}
+
+func TestMissingPhaseExpiry(t *testing.T) {
+	policy := DefaultPolicy()
+	f, p := setup(t, policy)
+	f.in.RelayClosed = Sample(false, f.now)
+	f.in.GridV[0] = Sample(0., f.now.Add(-time.Second))
+	f.in.GridV[1] = Sample(230., f.now)
+	if s, _ := p.Poll(t.Context()); s.MissingPhaseMask != 1 {
+		t.Fatal(s)
+	}
+	f.now = f.now.Add(policy.FreshFor - time.Second)
+	if s := p.Age(); s.Grid != VoltagePresent || s.MissingPhaseMask != 0 {
+		t.Fatal(s)
+	}
+	f.in = Measurements{}
+	f.in.GridV[2] = Sample(0., f.now)
+	if s, _ := p.Poll(t.Context()); s.MissingPhaseMask != 4 {
+		t.Fatal(s)
+	}
+	f.err = errors.New("timeout")
+	if s, _ := p.Poll(t.Context()); s.Grid != VoltagePresent || s.Health != Lost || s.MissingPhaseMask != 0 {
+		t.Fatal(s)
+	}
+}
+
 func TestConfirmation(t *testing.T) {
 	policy := DefaultPolicy()
 	policy.Confirmations = 3

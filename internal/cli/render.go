@@ -135,12 +135,28 @@ func render(out io.Writer, e client.Event, watch, verbose, asJSON bool) error {
 			if group != field.group {
 				group = field.group
 				fmt.Fprintf(&b, "%s:\n", group)
+				if group == "Grid" {
+					if phases := missingPhases(s); phases != "" {
+						fmt.Fprintf(&b, "  Missing phases: %s\n", phases)
+					}
+				}
 			}
 			fmt.Fprintf(&b, "  %s: %s\n", field.label, values[field.key].text(s.AtMS, true, sim))
 		}
 	}
 	_, err := io.WriteString(out, b.String())
 	return err
+}
+
+func missingPhases(s protocol.Snapshot) string {
+	n := s.Values[protocol.MissingPhaseMask]
+	if s.Health != "online" || s.Grid != "voltage present, disconnected" || n.Quality != "valid" || n.AtMS != s.AtMS || n.AtMS < 0 {
+		return ""
+	}
+	return map[float64]string{
+		1: "L1", 2: "L2", 4: "L3",
+		3: "L1, L2", 5: "L1, L3", 6: "L2, L3",
+	}[n.Value]
 }
 
 func formatMS(ms int64) string {

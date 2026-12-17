@@ -3,6 +3,7 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
+import {Stream} from './snapshot.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -26,19 +27,28 @@ export default class Probe extends Extension {
     }
 
     _ready(action, sequence) {
+        if (Main.layoutManager._startingUp)
+            return false;
         const button = Main.panel.statusArea[uuid];
         if (action.startsWith('off'))
             return !button;
         if (!button)
             return false;
         if (action === 'absent' || action === 'gone')
-            return button.accessible_name.includes('service unavailable');
+            return button.accessible_name.includes(GLib.getenv('LANGUAGE') === 'uk'
+                ? 'Служба моніторингу недоступна' : 'service unavailable');
         if (!sequence)
             return true;
         const monitor = Main.extensionManager.lookup(uuid).stateObj._monitor;
         const link = monitor?._connection;
         if (link?.owner?.stream.last !== BigInt(sequence) || !button.accessible_name.includes('SIM:'))
             return false;
+        if (action === 'threshold' || action === 'restored') {
+            const low = button.accessible_name.includes(GLib.getenv('LANGUAGE') === 'uk'
+                ? 'Низький заряд акумулятора' : 'Low battery');
+            if (low !== (action === 'threshold'))
+                return false;
+        }
         if (action === 'bottom' || action === 'top') {
             const adjustment = global.stage.key_focus?.vadjustment;
             if (!adjustment)
@@ -67,6 +77,17 @@ export default class Probe extends Extension {
             const key = Clutter[`KEY_${action.slice(4)}`];
             for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED])
                 this._keyboard.notify_keyval(GLib.get_monotonic_time(), key, state);
+        } else if (action.startsWith('fixture:')) {
+            // No playback scenario has these grid states. Use a separate synthetic
+            // stream, then request the screenshot in a subsequent probe cycle.
+            const open = action === 'fixture:relay-open';
+            const snapshot = new Stream().accept(new GLib.Variant('((sxsxssssa{s(sxd)}(sxb)))', [[
+                '1', 0, 'SIM:panel-fixture', 0, 'online',
+                open ? 'disconnected, cause unknown' : 'unknown', '', '',
+                {LoadW: ['valid', 0, 724], BatteryPercent: ['valid', 0, 80]},
+                open ? ['valid', 0, false] : ['unavailable', -1, false],
+            ]]));
+            Main.extensionManager.lookup(uuid).stateObj._monitor._emit({state: 'snapshot', snapshot});
         } else {
             // A new icon name can precede its texture by a paint cycle.
             for (let i = 0; i < 2; i++) {
@@ -78,6 +99,16 @@ export default class Probe extends Extension {
                     global.stage.queue_redraw();
                 });
             }
+            const checkLabels = actor => {
+                if (!actor.visible)
+                    return;
+                if (actor.clutter_text?.get_layout().is_ellipsized())
+                    console.error(`Deye truncated panel label: ${action}: ${actor.text}`);
+                for (const child of actor.get_children())
+                    checkLabels(child);
+            };
+            if (button)
+                checkLabels(button);
             const file = Gio.File.new_for_path(`/out/${action}.png`);
             const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
             await new Shell.Screenshot().screenshot(false, stream);

@@ -11,6 +11,7 @@
 | 0.3.0 | Complete | Command-line client | The CLI displays current values, follows changes, explains unavailable data and controls simulation playback. |
 | 0.4.0 | Complete | GNOME Shell extension | The top bar and menu agree with the CLI on GNOME Shell 51.2. Simulation is visible and disabling the extension releases its resources. |
 | 0.5.0 | Offline verified; model profile open | Read-only Modbus TCP adapter | The adapter decodes fixture data, handles partial reads and timeouts, and connects to the same processing path as the simulator. Live compatibility remains provisional. |
+| 0.5.1 | In review | [Panel refinement](plans/0.5.1-panel-refinement.md) | One accessible button distinguishes grid and communication states, shows load and battery, names missing phases in the menu, and supports English and Ukrainian. |
 | 0.6.0 | Planned | Notifications and preferences | Each confirmed transition produces at most one enabled alert. Lost communication cannot trigger an outage alert. Display changes leave polling uninterrupted. |
 | 0.7.0 | Planned | Hardware validation and reliability | Read-only observations confirm the logger protocol, load measurement, relay state, phase voltage and power directions on the target installation. Recovery after communication loss is documented. |
 | 1.0.0 | Planned | First stable release | Installation and upgrade steps are reproducible, supported hardware and limitations are documented, and the public interfaces and release checks are defined. |

@@ -1,0 +1,202 @@
+# Ukrainian translations for Deye Monitor.
+msgid ""
+msgstr ""
+"Project-Id-Version: deye-monitor\n"
+"PO-Revision-Date: 2026-12-17 00:00+0000\n"
+"Last-Translator: Deye Monitor contributors\n"
+"Language-Team: Ukrainian\n"
+"Language: uk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "Deye Monitor"
+msgstr "Deye Monitor"
+
+msgid "SIM"
+msgstr "SIM"
+
+msgid "Source"
+msgstr "Джерело"
+
+msgid "Telemetry"
+msgstr "Телеметрія"
+
+msgid "Grid"
+msgstr "Електромережа"
+
+msgid "Total load"
+msgstr "Навантаження"
+
+msgid "Battery charge"
+msgstr "Заряд акумулятора"
+
+msgid "Solar generation"
+msgstr "Сонячна генерація"
+
+msgid "Load by phase"
+msgstr "Навантаження за фазами"
+
+msgid "L1"
+msgstr "L1"
+
+msgid "L2"
+msgstr "L2"
+
+msgid "L3"
+msgstr "L3"
+
+msgid "Import"
+msgstr "Споживання з мережі"
+
+msgid "Export"
+msgstr "Віддача в мережу"
+
+msgid "Relay"
+msgstr "Реле"
+
+msgid "L1 input"
+msgstr "Вхід L1"
+
+msgid "L2 input"
+msgstr "Вхід L2"
+
+msgid "L3 input"
+msgstr "Вхід L3"
+
+msgid "Frequency"
+msgstr "Частота"
+
+msgid "Battery"
+msgstr "Акумулятор"
+
+msgid "Voltage"
+msgstr "Напруга"
+
+msgid "Current (+ discharge)"
+msgstr "Струм (+ розряджання)"
+
+msgid "Charging"
+msgstr "Заряджання"
+
+msgid "Discharging"
+msgstr "Розряджання"
+
+msgid "Snapshot"
+msgstr "Знімок даних"
+
+msgid "Evaluation time"
+msgstr "Час оцінювання"
+
+msgid "Sequence"
+msgstr "Порядковий номер"
+
+msgid "W"
+msgstr "Вт"
+
+msgid "kW"
+msgstr "кВт"
+
+msgid "V"
+msgstr "В"
+
+msgid "Hz"
+msgstr "Гц"
+
+msgid "A"
+msgstr "А"
+
+msgid "{number} s"
+msgstr "{number} с"
+
+msgid "{number}%"
+msgstr "{number}%"
+
+msgid "{number} {unit}"
+msgstr "{number} {unit}"
+
+msgid "Connected"
+msgstr "Підключено до мережі"
+
+msgid "Grid unavailable"
+msgstr "Напруга в мережі відсутня"
+
+msgid "Voltage present, disconnected"
+msgstr "Напруга є, реле розімкнене"
+
+msgid "Disconnected, cause unknown"
+msgstr "Відключено від мережі, причина невідома"
+
+msgid "Connection unknown"
+msgstr "Стан підключення невідомий"
+
+msgid "Connecting…"
+msgstr "Підключення…"
+
+msgid "Monitoring service unavailable. Start deye-monitord in this session."
+msgstr "Служба моніторингу недоступна. Запустіть deye-monitord у цьому сеансі."
+
+msgid "Session bus unavailable. Check your login session. Retrying…"
+msgstr "Шина сеансу недоступна. Перевірте свій сеанс. Повторна спроба…"
+
+msgid "Cannot read the monitoring service. Retrying…"
+msgstr "Не вдалося отримати дані від служби моніторингу. Повторна спроба…"
+
+msgid "Incompatible readings. Check the deye-monitord version."
+msgstr "Несумісні дані. Перевірте версію deye-monitord."
+
+msgid "Closed"
+msgstr "Замкнено"
+
+msgid "Open"
+msgstr "Розімкнено"
+
+msgid "Expired"
+msgstr "Дані застаріли"
+
+msgid "Rejected"
+msgstr "Відхилено"
+
+msgid "{value} · retained {age}"
+msgstr "{value} · збережено {age} тому"
+
+msgid "{value} · age {age}"
+msgstr "{value} · давність: {age}"
+
+
+msgid "Waiting for data"
+msgstr "Очікування даних"
+
+msgid "Communication lost"
+msgstr "Зв’язок втрачено"
+
+msgid "Online, partial data"
+msgstr "На зв’язку, дані неповні"
+
+msgid "Online"
+msgstr "На зв’язку"
+
+msgid "Deye Monitor, {source}, {status}, {grid}, load {load}, battery {battery}"
+msgstr "Deye Monitor, {source}, {status}, {grid}, навантаження {load}, заряд акумулятора {battery}"
+
+msgid "Phase loss: {phases}"
+msgstr "Втрата фаз: {phases}"
+
+msgid "Low battery"
+msgstr "Низький заряд акумулятора"
+
+msgid "Battery charging"
+msgstr "Акумулятор заряджається"
+
+msgid "Battery discharging"
+msgstr "Акумулятор розряджається"
+
+msgid "{description}, {batteryState}"
+msgstr "{description}, {batteryState}"
+
+msgid "Low battery threshold"
+msgstr "Поріг низького заряду акумулятора"
+
+msgid "Battery charge threshold in percent for the low battery indicator."
+msgstr "Поріг заряду акумулятора у відсотках для індикатора низького заряду."

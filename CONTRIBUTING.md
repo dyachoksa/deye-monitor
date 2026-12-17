@@ -48,14 +48,14 @@ The [client plan](docs/plans/0.3.0-command-line-client.md) explains the protocol
 
 ## Verify GNOME Shell changes
 
-Follow the [extension plan](docs/plans/0.4.0-gnome-shell-extension.md) and [verification guide](docs/gnome-shell-extension.md#verify-without-touching-your-desktop). Go-only checks intentionally require neither GJS nor a graphical session. For extension or Monitor1 changes **also** run:
+Follow the [extension plan](docs/plans/0.4.0-gnome-shell-extension.md), [panel refinement](docs/plans/0.5.1-panel-refinement.md) and [verification guide](docs/gnome-shell-extension.md#verify-without-touching-your-desktop). Go-only checks intentionally require neither GJS nor a graphical session. For extension or Monitor1 changes **also** run:
 
 ```sh
 make check-extension  # metadata, GJS units and compiled CLI parity on temporary buses
 make review-shell     # isolated 51.2 virtual monitors; inspect captures and logs
 ```
 
-The extra `integration,extension` tags keep GJS independent of Go-only integration runs. The guide lists prerequisites, direct commands and a disposable VM alternative for host layouts without Bubblewrap support. Missing tools or a skipped visual inspection are not passes. Go coverage does not measure GJS or Shell. Keep captures under `.build/`, not in the installed extension.
+`make extension-resources` needs `glib-compile-schemas` and `msgfmt`. Keep English gettext calls and `extension/po/uk.po` in sync. Commit the source schema and catalog, not compiled resources. The extra `integration,extension` tags keep GJS independent of Go-only integration runs. The guide lists prerequisites, direct commands and a disposable VM alternative for host layouts without Bubblewrap support. Missing tools or a skipped visual inspection are not passes. Go coverage does not measure GJS or Shell. Keep captures under `.build/`, not in the installed extension.
 
 ## Propose a change
 

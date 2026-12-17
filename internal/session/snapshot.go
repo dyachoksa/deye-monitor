@@ -40,7 +40,7 @@ func number(r telemetry.Reading[float64]) Number {
 
 func encode(p daemon.Publication) Snapshot {
 	f := p.Frame
-	return Snapshot{
+	s := Snapshot{
 		Sequence: strconv.FormatUint(p.Sequence, 10), PublishedMS: millis(p.Published), Source: f.Source, AtMS: millis(f.At),
 		Health: string(f.Health), Grid: string(f.Grid), From: string(f.Change.From), To: string(f.Change.To),
 		Relay: Relay{Quality: quality(f.RelayClosed.Quality), AtMS: millis(f.RelayClosed.At), Value: f.RelayClosed.Value},
@@ -63,4 +63,8 @@ func encode(p daemon.Publication) Snapshot {
 			"SolarW":         number(f.SolarW),
 		},
 	}
+	if mask := f.MissingPhaseMask; mask != 0 {
+		s.Values[protocol.MissingPhaseMask] = Number{Quality: "valid", AtMS: s.AtMS, Value: float64(mask)}
+	}
+	return s
 }

@@ -43,7 +43,7 @@ For future hardware monitoring, the service owns the logger address, port, Modbu
 
 ## Reading the top bar
 
-The default display combines a grid icon with total active load power in W or kW. Battery state of charge is optional. Icon shape and menu text convey state even without color. The details menu adds grid import or export, per-phase voltage, battery charge level and power direction, solar generation, source and measurement time.
+One panel button combines the SIM marker when applicable, grid or communication status, inverter-visible load in W or kW, and battery charge with a direction or low-charge marker. The configurable 15% default is a display threshold, not a daemon alarm. Icon shape and menu text convey state even without color. The details menu adds grid import or export, per-phase voltage, battery charge level and power direction, solar generation, source and measurement time.
 
 **Load power** means the total load visible to the inverter. Calling it whole-home consumption requires confirmation that the installation measures every relevant circuit. Grid exchange remains a separate value.
 
@@ -53,7 +53,7 @@ The default display combines a grid icon with total active load power in W or kW
 | --- | --- |
 | Relay closed, with no conflicting evidence | Connected |
 | Relay open and voltage confirmed absent on all three input phases | Grid unavailable |
-| Relay open and voltage present on at least one phase | Voltage present, disconnected. Show any confirmed missing phase in the menu. |
+| Relay open and voltage present on at least one phase | Voltage present, disconnected. The daemon reports absent phases via the optional [MissingPhaseMask](dbus-api.md); the panel shows a triangle instead of a clock and the menu names those phases. This does not change transition confirmation. |
 | Relay open and voltage evidence insufficient to determine grid availability | Disconnected, cause unknown |
 | Relay evidence missing or stale, or measurements contradictory | Connection unknown |
 

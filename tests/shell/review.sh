@@ -2,8 +2,8 @@
 # Run from the project root, after building both commands. No host session fallback.
 set -eu
 case ${1:-dark} in
-    dark|light|contrast) ;;
-    *) echo 'Usage: bash tests/shell/review.sh [dark|light|contrast]' >&2; exit 2 ;;
+    dark|light|contrast|uk) ;;
+    *) echo 'Usage: bash tests/shell/review.sh [dark|light|contrast|uk]' >&2; exit 2 ;;
 esac
 out=$(mktemp -d .build/shell-XXXXXX)
 echo "Review captures and shell.log in $out"
@@ -33,6 +33,7 @@ cat >bus.conf <<'CONFIG'
 CONFIG
 cp -r /extension "$base/deye-monitor@sdyachok.dev"
 cp /probe.js "$base/probe@test/extension.js"
+cp /extension/snapshot.js "$base/probe@test/snapshot.js"
 echo '{"uuid":"probe@test","name":"Probe","description":"Isolated review","shell-version":["51"]}' > "$base/probe@test/metadata.json"
 export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/runtime/system
 dbus-daemon --config-file=/tmp/bus.conf --address="$DBUS_SYSTEM_BUS_ADDRESS" --fork
@@ -47,6 +48,8 @@ case $1 in
            gsettings set org.gnome.desktop.interface text-scaling-factor 1.4 ;;
     contrast) gsettings set org.gnome.desktop.a11y.interface high-contrast true
               gsettings set org.gnome.desktop.interface text-scaling-factor 1.25; size=1024x700 ;;
+    uk) export LANG=uk_UA.UTF-8 LANGUAGE=uk
+        locale charmap | grep -F UTF-8 ;;
     dark) gsettings set org.gnome.desktop.interface color-scheme prefer-dark ;;
 esac
 gnome-shell --wayland --no-x11 --headless --virtual-monitor "$size" &
@@ -89,6 +92,23 @@ for i in {3..15}; do /cli sim step; /cli status; probe "frame$i" "$i"; done
 /cli sim select partial
 for i in {1..4}; do /cli sim step; done
 /cli status; probe partial 20
+seq=20
+for scenario in charging discharging low-battery phase-loss; do
+    /cli sim select "$scenario"
+    /cli sim step; /cli sim step
+    seq=$((seq+3))
+    /cli status --verbose
+    probe "$scenario" "$seq"
+done
+# Only the disposable keyfile backend. Re-render the same paused publication.
+schema=org.gnome.shell.extensions.deye-monitor
+settings=(gsettings --schemadir /extension/schemas)
+"${settings[@]}" set "$schema" low-battery-threshold 65
+probe threshold 32
+"${settings[@]}" reset "$schema" low-battery-threshold
+probe restored 32
+probe fixture:relay-open; probe relay-open
+probe fixture:grid-unknown; probe grid-unknown
 kill "$daemon"; wait "$daemon"; probe gone
 start restarted
 for i in 1 2 3; do
@@ -105,7 +125,7 @@ probe open; probe final 4
 kill "$daemon"; wait "$daemon"
 SESSION
 ISOLATED
-if grep -E 'JS ERROR|deye-monitor@.*\.js:|probe@test/extension.js:|Clutter-CRITICAL|St-CRITICAL' "$out/shell.log"; then
+if grep -E 'Deye truncated panel label|JS ERROR|deye-monitor@.*\.js:|probe@test/extension.js:|Clutter-CRITICAL|St-CRITICAL' "$out/shell.log"; then
     exit 1
 fi
 echo 'Shell exercise passed. Inspect the PNGs and log before accepting visual behavior.'

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="deye-monitor">
+  <schema id="org.gnome.shell.extensions.deye-monitor" path="/org/gnome/shell/extensions/deye-monitor/">
+    <key name="low-battery-threshold" type="i">
+      <range min="0" max="100"/>
+      <default>15</default>
+      <summary>Low battery threshold</summary>
+      <description>Battery charge threshold in percent for the low battery indicator.</description>
+    </key>
+  </schema>
+</schemalist>

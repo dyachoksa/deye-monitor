@@ -1,3 +1,55 @@
+.deye-panel {
+    spacing: 0.55em;
+}
+
+.deye-symbol {
+    icon-size: 1.35em;
+}
+
+.deye-measure {
+    spacing: 0.32em;
+}
+
+.deye-marker {
+    width: 0.9em;
+    icon-size: 1.2em;
+}
+
+.deye-battery {
+    width: 1.55em;
+    height: 1em;
+}
+
+.deye-sim {
+    background-color: #f9d675;
+    color: #201b0c;
+    border-radius: 0.3em;
+    padding: 0.05em 0.4em;
+    font-size: 0.86em;
+    font-weight: bold;
+}
+
+.deye-grid-connected { color: #55e5ab; }
+.deye-grid-unavailable { color: #ff7276; }
+.deye-grid-waiting, .deye-phase-loss, .deye-relay-open { color: #ffcb62; }
+.deye-initializing { color: #91bbff; }
+.deye-logger-offline, .deye-service-unavailable { color: #ffb467; }
+.deye-grid-unknown { color: #cdd4df; }
+
+.deye-grid-connected:light-panel { color: #00583d; }
+.deye-grid-unavailable:light-panel { color: #970d20; }
+.deye-grid-waiting:light-panel, .deye-phase-loss:light-panel, .deye-relay-open:light-panel { color: #684400; }
+.deye-initializing:light-panel { color: #123e89; }
+.deye-logger-offline:light-panel, .deye-service-unavailable:light-panel { color: #803500; }
+.deye-grid-unknown:light-panel { color: #343940; }
+
+.deye-compact { spacing: 0.24em; }
+.deye-compact .deye-measure { spacing: 0.12em; }
+.deye-compact .deye-symbol { icon-size: 1.05em; }
+.deye-compact .deye-marker { width: 0.72em; icon-size: 1em; }
+.deye-compact .deye-battery { width: 1.3em; height: 0.84em; }
+.deye-compact .deye-sim { padding: 0.05em 0.2em; }
+
 .deye-information {
     padding: 0.45em 0.5em;
 }

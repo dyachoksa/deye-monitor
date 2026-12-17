@@ -32,17 +32,18 @@ const (
 	Disconnected    GridState = "disconnected, cause unknown"
 )
 
-func (p Policy) evaluate(m Measurements) GridState {
+func (p Policy) evaluate(m Measurements) (GridState, uint8) {
 	if m.RelayClosed.Quality != Valid {
-		return Unknown
+		return Unknown, 0
 	}
-	absent, present := 0, false
-	for _, v := range m.GridV {
+	var absent uint8
+	present := false
+	for i, v := range m.GridV {
 		if v.Quality != Valid {
 			continue
 		}
 		if v.Value <= p.AbsentMaxV {
-			absent++
+			absent |= 1 << i
 		}
 		if v.Value >= p.PresentMinV {
 			present = true
@@ -50,15 +51,15 @@ func (p Policy) evaluate(m Measurements) GridState {
 	}
 	switch {
 	case m.RelayClosed.Value && absent > 0:
-		return Unknown
+		return Unknown, 0
 	case m.RelayClosed.Value:
-		return Connected
+		return Connected, 0
 	case present:
-		return VoltagePresent
-	case absent == len(m.GridV):
-		return GridUnavailable
+		return VoltagePresent, absent
+	case absent == 0b111:
+		return GridUnavailable, 0
 	default:
-		return Disconnected
+		return Disconnected, 0
 	}
 }
 
