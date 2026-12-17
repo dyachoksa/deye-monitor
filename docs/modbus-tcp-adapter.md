@@ -4,8 +4,8 @@
 
 ## Source selection and safety
 
-- The shipped `deye-monitord` accepts exactly one `--simulate NAME` (15 scenarios, five-second default, optional `--paused`). Missing, duplicate, unknown and hardware options fail before bus access. The base unit selects nothing. There is **no** endpoint flag, device default, environment override, discovery or automatic fallback. Do not use the fixture addresses on a device.
-- Only the daemon may acquire logger data. Tests construct its polling service **instead** of playback. The [source](../internal/modbus/source.go) is private; only `_test.go` supplies a profile. It requires numeric loopback, nonzero port, unit 1–247, a clock, a fixed plan with complete range/decoder definitions and a caller deadline before dialing. Loopback tests allocate an ephemeral port; the paced wire tests use only in-memory streams. No production read ranges are authorized.
+- [Explicit daemon selection](daemon.md#live-monitoring) binds the [live source](../internal/modbus/live.go) only to a numeric RFC 1918 IPv4 address, TCP 502, unit 1. Configuration does not dial. No discovery, arbitrary ranges, identity probing or automatic fallback. Only the paced path can use the private address. The synthetic two-block fixture remains loopback-only.
+- The [shared transport](../internal/modbus/source.go) requires a caller deadline and complete block definitions. The live source always applies the [publication allowlist](#restricted-publication-boundary). `LIVE:SG05LP3` contains no address or serial. Grid remains unknown and no live grid alerts can be generated.
 - [Framing](../internal/modbus/frame.go) uses only the Go standard library. The only request is FC03 Read Holding Registers, never a write, diagnostic or control function. No arbitrary client API. A poll makes at most one connection. The original loopback fixture issues two serial requests; the candidate paced plans issue at most six. No retries inside the adapter, alternate protocols, ranges, ports or unit IDs. No address, credentials or serial in `MODBUS-TCP`, the source ID used by polling tests.
 
 ## What the references establish
@@ -22,11 +22,11 @@ The specifications and vendor PDFs are references, not bundled assets or permiss
 
 Standard TCP uses a seven-byte MBAP header including the unit, followed by the PDU. Serial RTU uses address and CRC framing; carrying an RTU frame over TCP does not make it MBAP. A proprietary logger envelope may wrap another protocol. None of these alternatives is detected or attempted. TCP alone does not authenticate a device.
 
-The [relay and grid exchange review](hardware-validation.md#relay-and-grid-exchange-review) distinguishes the grid and GEN port flags and the three candidate power totals. The [625/690 comparison](hardware-validation.md#approved-grid-exchange-sample-2026-12-17) matched the displayed 2.74 kW import. Zero and export are unverified. No new read ranges are enabled.
+The [relay and grid exchange review](hardware-validation.md#relay-and-grid-exchange-review) distinguishes the grid and GEN port flags and the three candidate power totals. The [625/690 comparison](hardware-validation.md#approved-grid-exchange-sample-2026-12-17) matched the displayed 2.74 kW import. Zero and export are unverified. Only the previously sampled exchange bracket is used.
 
 ## Provisional SG05LP3 replay
 
-The [test-only decoder](../internal/modbus/sg05lp3_test.go) consumes one cycle of sanitized FC03 payloads, not network frames. The [replay tests](../internal/modbus/sg05lp3_replay_test.go) use the outage, restoration and first and last charging trial samples from the [installation observations](hardware-validation.md). Timestamps model the one-second request spacing, not the real intervals between sessions. No endpoint, serial, packet capture or selectable read plan is included.
+The [test-only relay hypothesis](../internal/modbus/sg05lp3_test.go) extends the [measurement decoder](../internal/modbus/sg05lp3.go), which consumes one cycle of sanitized FC03 payloads, not network frames. The [replay tests](../internal/modbus/sg05lp3_replay_test.go) use the outage, restoration and first and last charging trial samples from the [installation observations](hardware-validation.md). Timestamps model the one-second request spacing, not the real intervals between sessions. No endpoint, serial, packet capture or selectable read plan is included.
 
 - Interpret big-endian words 598–600 as ordered input voltages in tenths of V, 588 as SOC in percent and 590 as signed W (negative charge, positive discharge). The processor validates SOC. Synthetic arithmetic boundaries do not establish device sentinel rules.
 - For the provisional load estimate, require 653 and 659 in the same cycle, low word first, high word zero and low sign bit clear. Use the earlier receipt for age. This does not establish atomicity, full-width encoding or whole-home coverage.
@@ -36,11 +36,11 @@ The [test-only decoder](../internal/modbus/sg05lp3_test.go) consumes one cycle o
 
 The [private-bus replay](hardware-validation.md#private-bus-sg05lp3-replay) exercises these conversions through the paced scheduler, processor, CLI and GJS without opening a logger socket. The existing loopback tests separately cover framing and TCP failure.
 
-This decoder is excluded from normal builds. The two-block loopback guard and default four-second deadline are unchanged. The separate [paced schedule](daemon.md#lifecycle-and-scheduling) models the six-read trial without enabling device access. Nine one-second-spaced requests would already consume eight seconds before the final reply, so the exchange sample is not appended to that cycle.
+Relay interpretation is excluded from normal builds. The two-block loopback guard and default four-second deadline are unchanged. The separate [paced schedule](daemon.md#lifecycle-and-scheduling) bounds each live cycle. Nine one-second-spaced requests would already consume eight seconds before the final reply, so the exchange sample is not appended to that cycle.
 
 ## Alternating acquisition plans
 
-The private [paced executor](../internal/modbus/paced.go) and [transport](../internal/modbus/source.go) share the existing MBAP validator. Only a [test fixture](../internal/modbus/sg05lp3_plan_test.go) binds the candidate offsets and decoder. Its source ID is `SIM:sg05lp3-plan`, unit 1, with a test-injected stream. No endpoint is selected by the application. A separate [six-cycle hardware trial](hardware-validation.md#approved-alternating-trial-2026-12-17) validated all 33 replies using these plans in a temporary daemon build, not a selectable source.
+The private [paced executor](../internal/modbus/paced.go) and [transport](../internal/modbus/source.go) share the existing MBAP validator. The [fixed plans](../internal/modbus/sg05lp3.go) serve the restricted live source and an injected [SIM fixture](../internal/modbus/sg05lp3_plan_test.go). Register 552 remains in the sampled prefix for framing and timing parity; its content is not interpreted in live builds. A separate [six-cycle hardware trial](hardware-validation.md#approved-alternating-trial-2026-12-17) validated all 33 replies using these plans in a temporary daemon build, not a selectable source.
 
 | Plan | FC03 requests in order (decimal wire offsets) | Normal cadence |
 | --- | --- | --- |
@@ -58,13 +58,13 @@ Only 598–600 is a contiguous three-word read. Every other request reads one wo
 
 ## Restricted publication boundary
 
-The private [SG05LP3 filter](../internal/modbus/restricted.go) sits between the candidate source and the shared processor. Only tests bind it to a source. It preserves source identity, transport errors and original receipt times. It starts with an empty measurement set, so adding a decoder field cannot silently expose it to clients.
+The private [SG05LP3 filter](../internal/modbus/restricted.go) sits between the candidate source and the shared processor. The live constructor returns only this filtered path. It preserves source identity, transport errors and original receipt times. It starts with an empty measurement set, so adding a decoder field cannot silently expose it to clients.
 
 - Pass through inverter-visible load, SOC, L1–L3 grid voltages and positive import. A missing block ages independently. A decoded zero or negative import is explicitly invalid in this restricted path, not evidence of a verified zero, export or outage. This supersedes a prior positive value rather than displaying it as current. The unrestricted synthetic replay still exercises valid zero flow.
 - Omit the relay. The daemon therefore evaluates grid as unknown, even with three zero voltages. No grid transition or alert can be confirmed. This is separate from the provisional relay hypothesis tested in the unrestricted replay.
 - Pass through both battery power magnitudes from register 590 with the same receipt time. The [full-SOC comparison](hardware-validation.md#approved-battery-pairs-2026-12-17) supports discharge even at 100% SOC. Do not apply an idle threshold or infer grid state from battery direction. Export, PV and all other unlisted fields remain unavailable.
 
-The [restricted integration test](../internal/modbus/restricted_integration_test.go) uses the real pacing intervals, in-memory FC03 frames and a private bus. It verifies the compiled CLI and recording GJS client together. Neither the model-specific decoder nor the register plans are available to the installed command. There is no live activation or fallback.
+The [restricted integration test](../internal/modbus/restricted_integration_test.go) uses the real pacing intervals, in-memory FC03 frames and a private bus. It verifies the compiled CLI and recording GJS client together. It exercises the live constructor with an injected in-memory dialer, never the physical network.
 
 ## Mapping and fixture provenance
 
@@ -132,11 +132,11 @@ go test -tags=integration,extension -count=1 -timeout=90s -run TestPollingExtens
 - [Private-bus integration](../internal/modbus/integration_test.go) runs the real polling service against a loopback peer and compares compiled CLI watch/status, diagnostics and [GJS](../internal/modbus/extension_test.go) by owner and sequence. It shortens freshness to half a slot to observe expiry on the next failure. It checks competing ownership, no client-driven reads, no transition on loss, empty restart and shutdown. The GJS recording sink stays silent through the timeout and stale readings. Two display edits per online check reuse the same publication, connection and subscription within the counted read window. GJS is not Shell rendering. `make review-shell` is a separate [isolated SIM review](gnome-shell-extension.md#actual-shell-review).
 - A missing prerequisite is a test environment failure, not permission to try another address or the normal bus. A request mismatch means check the handwritten plan and MBAP lengths; a timeout means check the fake peer and shared budget, not the grid. Unsupported simulation controls are expected for polling. `make sim` checks playback only.
 
-## Before enabling a profile and future 0.7.0 comparison
+## Before claiming production support
 
-The [0.7.0 validation record](hardware-validation.md) tracks offline checks, suspend handling and outstanding installation evidence. No ranges in this guide are authorized for live use.
+The [0.7.0 validation record](hardware-validation.md) tracks offline checks, suspend handling and outstanding installation evidence. Documentation is not permission to contact a device. The restricted opt-in does not establish production support.
 
 1. Obtain a shareable vendor reference identifying the exact model, inverter and logger firmware applicability, supported local protocol, port and unit conventions. Require revision/page evidence for permitted read functions, block boundaries, published-to-wire numbering, ordering, scales, signedness, sentinels and actual relay semantics. Leave unsupported fields absent.
-2. Request only sanitized, permitted request/response bytes paired with independent display observations and relative times. Exclude network details, identifiers, secrets, unrelated registers and private captures. Check fixture redistribution rights. Review fixed ranges and configuration separately before any live option is introduced.
+2. Request only sanitized, permitted request/response bytes paired with independent display observations and relative times. Exclude network details, identifiers, secrets, unrelated registers and private captures. Check fixture redistribution rights. Review fixed ranges and configuration separately before expanding the live scope.
 3. **Only after separate authorization**, compare a reviewed daemon-only read plan against the installed inverter. No probing, writes, configuration changes or induced outages. Verify framing, budget, safe polling rate, freshness, phase order, input measurement location, inverter-visible load coverage, CT direction, zero flow, import/export, PV, SOC, battery current and charge/discharge in naturally observed states.
 4. Independently compare relay open/closed, voltage return before reconnection, absent phases and communication gaps when observable. Reassess illustrative 10/180 V thresholds, confirmation and recovery; keep unobserved states explicitly provisional. Record sanitized results by model and firmware, not as blanket Deye support.

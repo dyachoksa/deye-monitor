@@ -16,9 +16,9 @@ build: ## Build all Go packages
 	mkdir -p .build
 	$(GO) build -o .build/ ./cmd/...
 
-PREVIEW_DIR := .build/0.7.0-preview.1-sim
+PREVIEW_DIR := .build/0.8.0-preview
 
-preview: extension-resources ## Build a simulation-only preview and GNOME Shell bundle without installing
+preview: extension-resources ## Build a local preview and GNOME Shell bundle without installing
 	mkdir -p $(PREVIEW_DIR)
 	$(GO) build -trimpath -o $(PREVIEW_DIR)/ ./cmd/...
 	gnome-extensions pack --force --out-dir=$(PREVIEW_DIR) \

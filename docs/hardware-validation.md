@@ -1,12 +1,18 @@
 # 0.7.0 hardware validation and reliability
 
-**2026-12-17 · Modbus TCP version read verified · Not ready for production.** Target: SUN-12K-SG05LP3-EU with Wi-Fi logger. One protocol version matched. Two six-request samples succeeded during reported outage and restoration; the owner reported qualitative agreement for the outage and confirmed the approximate restoration readings and display status. No production profile. The executable still requires explicit simulation. See the [plan](plans/0.7.0-hardware-validation-and-reliability.md) and [adapter evidence](modbus-tcp-adapter.md). This is not a release or a compatibility claim.
+**2026-12-17 · Modbus TCP version read verified · Not ready for production.** Target: SUN-12K-SG05LP3-EU with Wi-Fi logger. One protocol version matched. Two six-request samples succeeded during reported outage and restoration; the owner reported qualitative agreement for the outage and confirmed the approximate restoration readings and display status. No production profile. The 0.7.0 executable required explicit simulation. See the [plan](plans/0.7.0-hardware-validation-and-reliability.md) and [adapter evidence](modbus-tcp-adapter.md). This is not a release or a compatibility claim.
+
+## 0.8.0 offline follow-up
+
+The [live daemon option](daemon.md#live-monitoring) reuses the previously sampled plans and restricted fields. No new hardware access, approval, display observation or compatibility claim. The historical SIM fixture results below are distinct from the current [CLI/GJS comparison](../internal/modbus/restricted_integration_test.go), which injects in-memory replies into the live source on a private bus. The [recovery rehearsal](#recovery-rehearsal-and-proposed-checks) now also uses that binding offline. A [short clock interruption](../internal/daemon/resume_test.go) resets the pending exchange even when the gap is shorter than two slots.
+
+Natural failure recovery, physical suspend/resume and independent relay identification remain open. Follow the [separate approval procedure](#hardware-procedure-requires-fresh-approval); continuous operation cannot enforce those session ceilings.
 
 ## First local preview
 
 The offline build round is complete. [make preview](../README.md#first-local-preview) produced Linux amd64 binaries and a GNOME Shell 51 ZIP without installation or publication. The packaged daemon rejected an omitted source, served `SIM:reference` to the packaged CLI over a private bus and shut down cleanly. The ZIP passed integrity and content checks for the modules, metadata, stylesheet, icons, schema and Ukrainian translation. `make check test-race sim`, `make test-integration`, `make test-integration-race` and `make check-extension` passed. The notification failure warning is an intentional test. No new native Shell review was performed.
 
-This preview does not monitor hardware. Relay identification and recovery after a real communication failure remain milestone gates. Physical suspend/resume is also unverified. The [planned reopening](#approved-planned-pause-2026-12-17) and controlled-clock tests do not replace those observations. No earlier approval carries forward.
+**Milestone closed with limitations (2026-12-18).** Closure covers the validation work, not a production release. This preview does not monitor hardware. Independent relay identification, recovery after a real communication failure and physical suspend/resume carry into [0.8.0](roadmap.md). The [planned reopening](#approved-planned-pause-2026-12-17) and controlled-clock tests do not replace those observations. No earlier approval carries forward.
 
 ## Installation report (2026-12-17)
 

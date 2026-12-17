@@ -87,7 +87,7 @@ func startConsumer(t *testing.T, b *testbus.Bus) (func(cliRecord, string), func(
 					t.Fatalf("%s: GJS %+v vs CLI %+v", name, field, m)
 				}
 			}
-			if sim {
+			if sim || r.Source == "LIVE:SG05LP3" {
 				var soc any
 				marker := ""
 				if m := r.Measurements["BatteryPercent"]; m.Quality == "valid" {

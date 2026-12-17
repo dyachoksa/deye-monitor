@@ -8,12 +8,18 @@ import (
 
 // restrictedSG05LP3 filters the candidate source before the processor can
 // cache provisional fields or use them as evidence for a grid transition.
-// Only tests supply a candidate. Always preserve its identity, including SIM.
+// Always preserve its identity, including SIM.
 type restrictedSG05LP3 struct {
 	candidate telemetry.Source
 }
 
 func (s restrictedSG05LP3) ID() string { return s.candidate.ID() }
+
+func (s restrictedSG05LP3) ResetAcquisition() {
+	if source, ok := s.candidate.(interface{ ResetAcquisition() }); ok {
+		source.ResetAcquisition()
+	}
+}
 
 func (s restrictedSG05LP3) Read(ctx context.Context) (telemetry.Measurements, error) {
 	m, err := s.candidate.Read(ctx)

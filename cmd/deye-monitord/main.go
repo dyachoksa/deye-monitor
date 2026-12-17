@@ -5,23 +5,36 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"io"
 	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
 
 	"sdyachok.dev/deye-monitor/internal/daemon"
+	"sdyachok.dev/deye-monitor/internal/modbus"
 	"sdyachok.dev/deye-monitor/internal/session"
 	"sdyachok.dev/deye-monitor/internal/telemetry"
 )
 
 func main() { os.Exit(run(os.Args[1:])) }
 
-func run(args []string) int {
+func run(args []string) int { return runWithService(args, session.Serve) }
+
+func runWithService(args []string, serve func(context.Context, *daemon.Service) error) int {
 	flags := flag.NewFlagSet("deye-monitord", flag.ContinueOnError)
+	// The flag package echoes invalid arguments, which may include a private endpoint.
+	flags.SetOutput(io.Discard)
 	var name string
-	selected := false
-	flags.Func("simulate", "required simulation `scenario` (e.g. reference)", func(value string) error {
+	selected, live := false, false
+	flags.BoolFunc("live-sg05lp3", "read local SG05LP3 using DEYE_LOGGER_IPV4 (no grid alerts)", func(value string) error {
+		if selected || value != "true" {
+			return errors.New("select one source without a flag value")
+		}
+		selected, live = true, true
+		return nil
+	})
+	flags.Func("simulate", "simulation `scenario` (e.g. reference)", func(value string) error {
 		if selected {
 			return errors.New("select a source only once")
 		}
@@ -29,26 +42,48 @@ func run(args []string) int {
 		return nil
 	})
 	interval := flags.Duration("interval", telemetry.PollInterval, "wall time between simulated frames")
-	paused := flags.Bool("paused", false, "start before the first observation")
+	paused := flags.Bool("paused", false, "pause simulation before the first observation")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
+			flags.SetOutput(os.Stderr)
+			flags.Usage()
 			return 0
 		}
+		slog.Error("invalid daemon arguments; see --help")
 		return 2
 	}
 	if flags.NArg() != 0 {
 		slog.Error("unexpected positional arguments")
 		return 2
 	}
-	service, err := daemon.NewSimulation(name, *interval, *paused)
+	var service *daemon.Service
+	var err error
+	if !selected {
+		slog.Error("select --simulate SCENARIO or --live-sg05lp3")
+		return 2
+	}
+	if live {
+		if flags.NFlag() != 1 {
+			slog.Error("--paused and --interval require simulation")
+			return 2
+		}
+		source, configErr := modbus.NewLiveSG05LP3(os.Getenv("DEYE_LOGGER_IPV4"))
+		if configErr != nil {
+			slog.Error("invalid DEYE_LOGGER_IPV4", "error", configErr)
+			return 2
+		}
+		service, err = daemon.NewPacedPolling(source)
+	} else {
+		service, err = daemon.NewSimulation(name, *interval, *paused)
+	}
 	if err != nil {
 		slog.Error("invalid configuration", "error", err)
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	slog.Info("starting service", "source", service.Latest().Frame.Source, "interval", *interval, "paused", *paused)
-	if err := session.Serve(ctx, service); err != nil && ctx.Err() == nil {
+	slog.Info("starting service", "source", service.Latest().Frame.Source)
+	if err := serve(ctx, service); err != nil && ctx.Err() == nil {
 		slog.Error("service failed", "error", err)
 		if errors.Is(err, session.ErrOwned) {
 			return 2

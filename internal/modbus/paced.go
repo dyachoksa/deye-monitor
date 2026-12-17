@@ -8,7 +8,7 @@ import (
 	"sdyachok.dev/deye-monitor/internal/telemetry"
 )
 
-// Only test profiles provide these fixed plans. Each builder owns fresh decode
+// Each builder owns fresh decode
 // state so no register can complete a multiword field from a previous poll.
 type pacedSource struct {
 	transport

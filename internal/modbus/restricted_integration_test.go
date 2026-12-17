@@ -43,7 +43,7 @@ func TestRestrictedSG05LP3Clients(t *testing.T) {
 	exchange[1].reply = "00020000000901030608a2089c0898"
 	exchange[3].reply = "000400000005010302011b"
 	var calls atomic.Int32
-	fixture := newSG05LP3Fixture(func(ctx context.Context, network, address string) (net.Conn, error) {
+	fixture := offlineLive(t, func(ctx context.Context, network, address string) (net.Conn, error) {
 		var steps []exchangeStep
 		switch calls.Add(1) {
 		case 1:
@@ -55,7 +55,7 @@ func TestRestrictedSG05LP3Clients(t *testing.T) {
 		}
 		return pipeDial(t, steps, false)(ctx, network, address)
 	})
-	svc, err := daemon.NewPacedPolling(restrictedSG05LP3{candidate: fixture})
+	svc, err := daemon.NewPacedPolling(fixture)
 	integrationOK(t, err)
 	stop := servePolling(t, b, svc)
 	var owner string
@@ -66,7 +66,7 @@ func TestRestrictedSG05LP3Clients(t *testing.T) {
 		if seq == "1" {
 			owner = r.Owner
 		}
-		if owner == "" || r.Owner != owner || r.Sequence != seq || r.Source != "SIM:sg05lp3-plan" || r.Grid != "unknown" || string(r.Transition) != "null" || r.Baseline != (seq == "1") {
+		if owner == "" || r.Owner != owner || r.Sequence != seq || r.Source != "LIVE:SG05LP3" || r.Grid != "unknown" || string(r.Transition) != "null" || r.Baseline != (seq == "1") {
 			t.Fatalf("#%s: %+v", seq, r)
 		}
 		want := map[string]float64{}

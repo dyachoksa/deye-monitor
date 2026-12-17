@@ -67,7 +67,7 @@ func NewSimulation(name string, interval time.Duration, paused bool) (*Service, 
 	return s, nil
 }
 
-// NewPolling binds a wall-clock source; the command currently exposes simulation only.
+// NewPolling binds a wall-clock source to the default schedule.
 func NewPolling(source telemetry.Source, policy telemetry.Policy) (*Service, error) {
 	return newPolling(source, policy, pollSchedule{
 		slot: telemetry.PollInterval, budget: telemetry.PollInterval * 4 / 5, minPause: telemetry.PollInterval,
@@ -97,6 +97,9 @@ func newPolling(source telemetry.Source, policy telemetry.Policy, schedule pollS
 		return nil, err
 	}
 	s := &Service{polling: &poller{schedule: schedule, processor: processor, clock: sampleClocks}, done: make(chan struct{})}
+	if resetter, ok := source.(interface{ ResetAcquisition() }); ok {
+		s.polling.resetSource = resetter.ResetAcquisition
+	}
 	s.record(telemetry.Snapshot{Source: source.ID(), Grid: telemetry.Unknown})
 	s.store()
 	return s, nil

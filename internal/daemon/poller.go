@@ -34,9 +34,9 @@ func (s pollSchedule) wait(elapsed time.Duration) time.Duration {
 	return max(s.minPause, s.slot-elapsed)
 }
 
-// poller is the wall-clock path for context-aware sources. It is not selectable
-// from the command line until a real adapter exists. Keep aging at every slot.
+// poller is the wall-clock path for context-aware sources. Keep aging at every slot.
 type poller struct {
+	resetSource func()
 	schedule    pollSchedule
 	processor   *telemetry.Processor
 	clock       func() clockSample
@@ -44,11 +44,18 @@ type poller struct {
 	skip, delay int
 }
 
+func (p *poller) reset() {
+	p.processor.Reset()
+	p.skip, p.delay = 0, 0
+	if p.resetSource != nil {
+		p.resetSource()
+	}
+}
+
 func (p *poller) next(ctx context.Context) telemetry.Snapshot {
 	start := p.clock()
 	if start.interruptedSince(p.last, p.schedule.slot) {
-		p.processor.Reset()
-		p.skip, p.delay = 0, 0
+		p.reset()
 	}
 	p.last = start
 	if p.skip > 0 {
@@ -62,8 +69,7 @@ func (p *poller) next(ctx context.Context) telemetry.Snapshot {
 	if p.last.interruptedSince(start, p.schedule.slot) {
 		// Even a complete reply may have been buffered before sleep. Never
 		// publish it or use it to confirm the next observation.
-		p.processor.Reset()
-		p.delay = 0
+		p.reset()
 		return telemetry.Snapshot{Source: frame.Source, At: p.last.wall, Health: telemetry.Lost, Grid: telemetry.Unknown}
 	}
 	if err != nil {

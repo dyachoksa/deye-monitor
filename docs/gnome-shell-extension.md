@@ -1,6 +1,6 @@
 # Deye Monitor for GNOME Shell
 
-The single right-hand panel button shows **grid or communication status**, inverter-visible active load and battery charge. Open it for power flows and the evidence behind each reading. It does not claim whole-home coverage. **SIM means simulation**, including before the first observation, after a reset, at completion and during telemetry loss. The daemon currently supports simulation only.
+The single right-hand panel button shows **grid or communication status**, inverter-visible active load and battery charge. Open it for power flows and the evidence behind each reading. It does not claim whole-home coverage. **SIM means simulation**, including before the first observation, after a reset, at completion and during telemetry loss. For [live monitoring](daemon.md#live-monitoring), the menu identifies `LIVE:SG05LP3` without SIM. Grid is unknown and live grid notifications remain off regardless of preferences.
 
 Target and tested environment: GNOME Shell and `gnome-extensions` 51.2, GJS 1.90.2, Gio/GLib 2.90.2, Linux, session D-Bus (dbus-daemon 1.16.6). The [metadata](../extension/metadata.json) declares Shell **major 51**, not other majors or a tested range of minor releases. `deye-monitor@sdyachok.dev` comes from the Go module domain. **0.6.0** is the project milestone, not an extension catalog build number or a release. No optional metadata version is assigned.
 

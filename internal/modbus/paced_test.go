@@ -106,12 +106,12 @@ func TestSG05LP3PacedService(t *testing.T) {
 				t.Fatal(slot, f)
 			}
 			if slot == 5 || slot == 6 {
-				if attempts != 6 || f.Health != telemetry.Lost || f.RelayClosed.At != at(40) || f.Grid != telemetry.Connected {
+				if attempts != 6 || f.Health != telemetry.Lost || f.RelayClosed.Quality != telemetry.Unavailable || f.Grid != telemetry.Unknown || f.GridV[0].At != at(41) {
 					t.Fatal(slot, attempts, f)
 				}
 				return nil
 			}
-			if f.Health != telemetry.Online || f.Grid != telemetry.Connected || f.RelayClosed.At != at(slot*10) || f.GridV[0] != telemetry.Sample(207.8, at(slot*10+1)) {
+			if f.Health != telemetry.Online || f.Grid != telemetry.Unknown || f.RelayClosed.Quality != telemetry.Unavailable || f.GridV[0] != telemetry.Sample(207.8, at(slot*10+1)) {
 				t.Fatal(slot, f)
 			}
 			coreStart := []int{0, 0, 0, 30, 30, 0, 0, 70, 70}[slot]
@@ -161,7 +161,7 @@ func TestRestrictedSG05LP3Recovery(t *testing.T) {
 			{82, timeout}, {102, coreSteps}, {112, gridSteps},
 		}
 		calls := 0
-		src := newSG05LP3Fixture(func(ctx context.Context, network, address string) (net.Conn, error) {
+		src := offlineLive(t, func(ctx context.Context, network, address string) (net.Conn, error) {
 			if calls >= len(plans) || time.Now() != at(plans[calls].sec) {
 				t.Fatalf("unexpected dial %d at %v", calls+1, time.Since(start))
 			}
@@ -169,7 +169,7 @@ func TestRestrictedSG05LP3Recovery(t *testing.T) {
 			calls++
 			return scriptedDial(t, plan.steps)(ctx, network, address)
 		})
-		svc, err := daemon.NewPacedPolling(restrictedSG05LP3{candidate: src})
+		svc, err := daemon.NewPacedPolling(src)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -150,3 +150,43 @@ func checkInterruptedRead(t *testing.T, mode string, newService pollingFactory) 
 		time.Sleep(s.polling.schedule.slot)
 	}
 }
+
+type scheduledFixture struct {
+	fixture
+	resets int
+}
+
+func (s *scheduledFixture) ResetAcquisition() { s.resets++ }
+
+func TestShortSleepResetsAcquisition(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var offset time.Duration
+		src := &scheduledFixture{fixture: func(context.Context) (telemetry.Measurements, error) {
+			offset += time.Second
+			return gridSample(true), nil
+		}}
+		s, err := NewPacedPolling(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.polling.clock = func() clockSample {
+			now := sampleClocks()
+			now.wall = now.wall.Add(offset)
+			return now
+		}
+		if f := s.polling.next(t.Context()); f.Health != telemetry.Lost || src.resets != 1 {
+			t.Fatal(f, src.resets)
+		}
+		time.Sleep(10 * time.Second)
+		offset += time.Second
+		src.fixture = func(context.Context) (telemetry.Measurements, error) {
+			if src.resets != 2 {
+				t.Fatal("source not reset before reading")
+			}
+			return telemetry.Measurements{}, nil
+		}
+		if f := s.polling.next(t.Context()); f.Health != telemetry.Online || f.Grid != telemetry.Unknown || f.Change.To != "" {
+			t.Fatal(f)
+		}
+	})
+}

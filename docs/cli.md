@@ -1,6 +1,6 @@
 # deye-monitor command-line client
 
-`deye-monitor` reads the same [session D-Bus snapshots](dbus-api.md) as the [GNOME Shell extension](gnome-shell-extension.md#manual-comparison-in-the-test-session). Only `deye-monitord` runs playback and evaluates measurements. Only simulation is selectable in the daemon executable. [Adapter tests](modbus-tcp-adapter.md) exercise this same CLI with a non-SIM service. No hardware, graphical desktop, root, systemd or cloud account is needed. No command starts the service or substitutes another data source.
+`deye-monitor` reads the same [session D-Bus snapshots](dbus-api.md) as the [GNOME Shell extension](gnome-shell-extension.md#manual-comparison-in-the-test-session). Only `deye-monitord` runs playback and evaluates measurements. With [live monitoring](daemon.md#live-monitoring), expect `LIVE:SG05LP3`, unknown grid and no simulation controls. Communication loss is not an outage. The examples below use simulation and need no hardware. No command starts the service or substitutes another data source.
 
 ## Start here
 

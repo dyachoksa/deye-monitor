@@ -22,6 +22,7 @@ type source struct {
 }
 
 type transport struct {
+	live    bool
 	address string
 	unit    byte
 	now     func() time.Time
@@ -51,7 +52,11 @@ func (s *source) read(ctx context.Context, dial dialFunc) (telemetry.Measurement
 func (s *transport) acquire(ctx context.Context, dial dialFunc, blocks []block, paced bool) (telemetry.Measurements, int, error) {
 	var m telemetry.Measurements
 	addr, err := netip.ParseAddrPort(s.address)
-	if err != nil || !addr.Addr().IsLoopback() || addr.Port() == 0 || s.unit == 0 || s.unit > 247 || s.now == nil || dial == nil {
+	allowed := addr.Addr().IsLoopback()
+	if s.live {
+		allowed = paced && privateLogger(addr.Addr()) && addr.Port() == 502 && s.unit == 1
+	}
+	if err != nil || !allowed || addr.Port() == 0 || s.unit == 0 || s.unit > 247 || s.now == nil || dial == nil {
 		return m, 0, errors.New("unsupported Modbus configuration")
 	}
 	if (!paced && len(blocks) != 2) || (paced && len(blocks) != 5 && len(blocks) != 6) {

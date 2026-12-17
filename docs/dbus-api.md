@@ -19,7 +19,7 @@ Fields in wire order:
 | --- | --- | --- |
 | `Sequence` | `string` | Decimal uint64 publication counter, scoped to the unique bus owner. |
 | `PublishedMS` | `int64` | Wall-clock Unix milliseconds at publication. |
-| `Source` | `string` | `SIM:<scenario>` for playback; `MODBUS-TCP` for [offline polling tests](modbus-tcp-adapter.md). No endpoint or serial. |
+| `Source` | `string` | `SIM:<scenario>` for playback; `LIVE:SG05LP3` for [restricted monitoring](daemon.md#live-monitoring); `MODBUS-TCP` for [offline polling tests](modbus-tcp-adapter.md). No endpoint or serial. |
 | `AtMS` | `int64` | Evaluation milliseconds (virtual for playback, Unix for polling); `-1` for an empty snapshot. |
 | `Health` | `string` | `""` before data, then `online` or `communication lost`. |
 | `Grid` | `string` | `unknown`, `connected`, `grid unavailable`, `voltage present, disconnected` or `disconnected, cause unknown`. |

@@ -16,7 +16,7 @@ Every object has `schema` (integer `1`) and `type` (string). Require a supported
 | --- | --- |
 | `owner` | String, unique bus name within the current session bus lifetime. |
 | `sequence` | Canonical positive decimal uint64 **string**, not a floating-point number. Increases across scenario resets, scoped to the service instance. Compare numerically, e.g. `BigInt` in JavaScript. |
-| `source` | String, `SIM:<scenario>` for simulation, `MODBUS-TCP` in [offline adapter tests](modbus-tcp-adapter.md). Not a device address. |
+| `source` | String, `SIM:<scenario>` for simulation, `LIVE:SG05LP3` for [restricted monitoring](daemon.md#live-monitoring); `MODBUS-TCP` in [offline adapter tests](modbus-tcp-adapter.md). Not a device address. |
 | `published_ms` | Integer, publication wall time in Unix milliseconds. |
 | `evaluated_ms` | Integer or null before data, virtual milliseconds for simulation or Unix milliseconds for polling. Differences from `observed_ms` can include intra-poll latency. Zero is a real frame. |
 | `health` | String: `""` before telemetry, `online` or `communication lost`. |
