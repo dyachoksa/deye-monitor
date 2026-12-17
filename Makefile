@@ -6,7 +6,7 @@ export SCENARIO
 
 .DEFAULT_GOAL := help
 .PHONY: help build fmt fmt-check vet lint test test-race coverage coverage-html check sim sim-list daemon cli test-integration test-integration-race clean
-.PHONY: extension-resources check-extension test-extension test-extension-integration review-shell
+.PHONY: preview extension-resources check-extension test-extension test-extension-integration review-shell
 
 help: ## Show available development commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  make %-16s %s\n", $$1, $$2}' Makefile
@@ -15,6 +15,16 @@ build: ## Build all Go packages
 	$(GO) build ./...
 	mkdir -p .build
 	$(GO) build -o .build/ ./cmd/...
+
+PREVIEW_DIR := .build/0.7.0-preview.1-sim
+
+preview: extension-resources ## Build a simulation-only preview and GNOME Shell bundle without installing
+	mkdir -p $(PREVIEW_DIR)
+	$(GO) build -trimpath -o $(PREVIEW_DIR)/ ./cmd/...
+	gnome-extensions pack --force --out-dir=$(PREVIEW_DIR) \
+		--extra-source=controller.js --extra-source=monitor.js \
+		--extra-source=presentation.js --extra-source=snapshot.js \
+		--extra-source=icons --podir=po extension
 
 cli: ## Run the client, e.g. make cli ARGS="status --json"
 	@$(GO) run ./cmd/deye-monitor $(ARGS)
@@ -89,5 +99,6 @@ sim-list: ## List simulation scenarios
 	@$(GO) run ./tools/sim --list
 
 clean: ## Remove generated binaries, coverage files and extension resources
+	rm -f $(PREVIEW_DIR)/deye-monitor $(PREVIEW_DIR)/deye-monitord $(PREVIEW_DIR)/deye-monitor@sdyachok.dev.shell-extension.zip
 	rm -f extension/schemas/gschemas.compiled extension/locale/uk/LC_MESSAGES/deye-monitor.mo
 	rm -f .build/deye.pot .build/deye-monitor .build/deye-monitord .build/coverage.out .build/coverage.html .build/all.out

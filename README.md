@@ -2,7 +2,7 @@
 
 Deye Monitor is a local, read-only monitoring project for Deye hybrid inverters on Linux. The goal is to show current load power, grid connection status, and battery charge in the GNOME top bar and the terminal without relying on a cloud service.
 
-**Status: Early development.** The first target is the Deye SUN-12K-SG05LP3-EU with GNOME Shell 51.2. Modbus TCP access through the Wi-Fi logger still needs hardware validation.
+**Status: Early development.** The first target is the Deye SUN-12K-SG05LP3-EU with GNOME Shell 51.2. One Modbus TCP read through the Wi-Fi logger matched the reported protocol version. The owner confirmed approximate readings after grid restoration. A [30-cycle polling trial](docs/hardware-validation.md#bounded-polling-trial-2026-12-17) succeeded, but relay mapping and live recovery remain unverified.
 
 ## Monitor from the terminal
 
@@ -23,6 +23,20 @@ go run ./cmd/deye-monitor watch --json
 `make build` produces `.build/deye-monitor` and `.build/deye-monitord`. The [CLI guide](docs/cli.md) covers diagnostics, manual simulation controls and following updates, including [JSON and NDJSON](docs/cli-json.md). The CLI never polls hardware or starts a source.
 
 See the [daemon guide](docs/daemon.md) for playback, private-bus tests and optional systemd user installation, and the [D-Bus API](docs/dbus-api.md) for monitoring and controls. The first build can download Go dependencies. There is no selectable production profile.
+
+## First local preview
+
+`make preview` builds the **simulation-only** 0.7.0-preview.1 CLI, daemon and GNOME Shell 51 bundle in `.build/0.7.0-preview.1-sim/`. It requires Go, `gnome-extensions`, `glib-compile-schemas` and `msgfmt`. It does not install anything or enable logger access. Run the following commands in separate terminals on the same session bus:
+
+```sh
+.build/0.7.0-preview.1-sim/deye-monitord --simulate reference
+```
+
+```sh
+.build/0.7.0-preview.1-sim/deye-monitor watch --json
+```
+
+The reference scenario simulates an outage and recovery. `SIM:reference` is not a reading from your inverter. Stop each process with Ctrl+C. See the [validation record](docs/hardware-validation.md#first-local-preview) for the remaining hardware limits.
 
 ## Run the simulator without D-Bus
 
@@ -55,7 +69,7 @@ Open **Deye Monitor → Preferences** in GNOME Extensions, even without the daem
 
 See the guide for optional per-user installation, removal and side-by-side verification. `make check-extension` runs GJS and private-bus comparisons. `make review-shell` exercises an isolated Shell with virtual displays on supported development hosts. Neither installs the extension on your desktop.
 
-The [read-only Modbus TCP adapter](docs/modbus-tcp-adapter.md) runs against synthetic fixtures and a loopback logger in tests (`go test ./internal/modbus`, `make test-integration`). No production register map or logger option is enabled. Only simulation is selectable; fixture results are not Deye compatibility evidence.
+The [read-only Modbus TCP adapter](docs/modbus-tcp-adapter.md) has synthetic loopback tests and a [test-only SG05LP3 replay](docs/modbus-tcp-adapter.md#provisional-sg05lp3-replay) of sanitized measurements (`go test ./internal/modbus`, `make test-integration`). No production register map or logger option is enabled. Only simulation is selectable; fixture results are not Deye compatibility evidence. The [0.7.0 validation record](docs/hardware-validation.md) separates offline reliability results from pending inverter display comparisons.
 
 See the [architecture overview](docs/deye-monitor-architecture.md) for the data flow and simulation scenarios.
 

@@ -25,7 +25,7 @@ func raw(s string) []byte {
 }
 
 func fixtureSource(addr string) *source {
-	return &source{address: addr, unit: 7, now: time.Now, blocks: [2]block{{0x1000, 11, decodeAC}, {0x2000, 5, decodeDC}}}
+	return &source{transport: transport{address: addr, unit: 7, now: time.Now}, blocks: [2]block{{0x1000, 11, decodeAC}, {0x2000, 5, decodeDC}}}
 }
 
 func flow(n int16, at time.Time) (telemetry.Reading[float64], telemetry.Reading[float64]) {

@@ -5,6 +5,7 @@ package modbus
 import (
 	"io"
 	"reflect"
+	"strings"
 	"testing"
 
 	"sdyachok.dev/deye-monitor/internal/testbus"
@@ -14,12 +15,16 @@ func TestPollingExtension(t *testing.T) {
 	testPollingClients(t, startConsumer)
 }
 
-func startConsumer(t *testing.T, b *testbus.Bus) (func(cliRecord), func()) {
+func TestSG05LP3Extension(t *testing.T) {
+	testSG05LP3Clients(t, startConsumer)
+}
+
+func startConsumer(t *testing.T, b *testbus.Bus) (func(cliRecord, string), func()) {
 	cmd := busCommand(b, "gjs", "-m", "../../tests/extension/consumer.js", b.Address)
 	input, err := cmd.StdinPipe()
 	integrationOK(t, err)
 	views := jsonStream(t, cmd)
-	compare := func(r cliRecord) {
+	compare := func(r cliRecord, wantAlert string) {
 		t.Helper()
 		for {
 			type publication struct {
@@ -27,9 +32,10 @@ func startConsumer(t *testing.T, b *testbus.Bus) (func(cliRecord), func()) {
 				Connection                                            string
 				Subscription                                          uint
 				ShowBattery                                           *bool
-				Alerts                                                []any
+				Alerts                                                []struct{ Category, Title, Body string }
 				Sim                                                   *bool
-				Load                                                  any
+				Load, SOC                                             any
+				Marker                                                string
 				Published                                             int64
 				Evaluated                                             *int64
 				Fields                                                map[string]struct {
@@ -40,10 +46,17 @@ func startConsumer(t *testing.T, b *testbus.Bus) (func(cliRecord), func()) {
 			}
 			var view publication
 			integrationOK(t, views.Decode(&view))
-			if view.Alerts == nil || len(view.Alerts) != 0 {
-				t.Fatalf("expected silent polling event: %+v", view)
+			sim := view.State == "snapshot" && strings.HasPrefix(r.Source, "SIM:")
+			if view.Alerts == nil || len(view.Alerts) > 1 || (len(view.Alerts) == 1) != (wantAlert != "") {
+				t.Fatalf("#%s: alerts %+v, want %q", r.Sequence, view.Alerts, wantAlert)
 			}
-			if view.Sim == nil || *view.Sim {
+			if len(view.Alerts) == 1 {
+				a := view.Alerts[0]
+				if a.Category != wantAlert || a.Body == "" || a.Title == "" || strings.HasPrefix(a.Title, "SIM · ") != sim {
+					t.Fatalf("#%s: alert %+v, want %q", r.Sequence, a, wantAlert)
+				}
+			}
+			if view.Sim == nil || *view.Sim != sim {
 				t.Fatalf("unexpected SIM state: %+v", view)
 			}
 			if view.State != "snapshot" {
@@ -74,12 +87,31 @@ func startConsumer(t *testing.T, b *testbus.Bus) (func(cliRecord), func()) {
 					t.Fatalf("%s: GJS %+v vs CLI %+v", name, field, m)
 				}
 			}
-			// Exercise edits inside testPollingClients' counted read window.
+			if sim {
+				var soc any
+				marker := ""
+				if m := r.Measurements["BatteryPercent"]; m.Quality == "valid" {
+					soc = m.Value
+					charge, _ := r.Measurements["ChargeW"].Value.(float64)
+					discharge, _ := r.Measurements["DischargeW"].Value.(float64)
+					if charge > 0 && discharge == 0 {
+						marker = "charging"
+					} else if discharge > 0 && charge == 0 {
+						marker = "discharging"
+					}
+				}
+				if view.SOC != soc || view.Marker != marker {
+					t.Fatalf("#%s: GJS battery %v/%q, want %v/%q", r.Sequence, view.SOC, view.Marker, soc, marker)
+				}
+			}
+			// Exercise edits inside the counted read window.
 			// A repaint must reuse both the publication and the live subscription.
 			if r.Health == "online" {
 				if view.Connection == "" || view.Subscription == 0 || view.ShowBattery == nil || !*view.ShowBattery {
 					t.Fatalf("missing subscription or battery: %+v", view)
 				}
+				// A redraw of a confirmed transition must not resend the alert.
+				view.Alerts = view.Alerts[:0]
 				for _, visible := range []bool{false, true} {
 					_, err := io.WriteString(input, "toggle-battery\n")
 					integrationOK(t, err)

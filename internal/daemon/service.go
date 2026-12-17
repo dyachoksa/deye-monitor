@@ -69,6 +69,26 @@ func NewSimulation(name string, interval time.Duration, paused bool) (*Service, 
 
 // NewPolling binds a wall-clock source; the command currently exposes simulation only.
 func NewPolling(source telemetry.Source, policy telemetry.Policy) (*Service, error) {
+	return newPolling(source, policy, pollSchedule{
+		slot: telemetry.PollInterval, budget: telemetry.PollInterval * 4 / 5, minPause: telemetry.PollInterval,
+	})
+}
+
+// NewPacedPolling allows a longer serial acquisition without increasing the
+// request rate. The source remains responsible for spacing individual requests.
+func NewPacedPolling(source telemetry.Source) (*Service, error) {
+	return newPacedPolling(source, 10*time.Second)
+}
+
+func newPacedPolling(source telemetry.Source, slot time.Duration) (*Service, error) {
+	policy := telemetry.DefaultPolicy()
+	policy.FreshFor = 3 * slot
+	return newPolling(source, policy, pollSchedule{
+		slot: slot, budget: slot * 4 / 5, minPause: slot / 5,
+	})
+}
+
+func newPolling(source telemetry.Source, policy telemetry.Policy, schedule pollSchedule) (*Service, error) {
 	if source == nil {
 		return nil, errors.New("a polling source is required")
 	}
@@ -76,7 +96,7 @@ func NewPolling(source telemetry.Source, policy telemetry.Policy) (*Service, err
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{interval: telemetry.PollInterval, polling: &poller{processor: processor}, done: make(chan struct{})}
+	s := &Service{polling: &poller{schedule: schedule, processor: processor, clock: sampleClocks}, done: make(chan struct{})}
 	s.record(telemetry.Snapshot{Source: source.ID(), Grid: telemetry.Unknown})
 	s.store()
 	return s, nil
@@ -190,6 +210,7 @@ func (s *Service) Run(ctx context.Context, emit func(Publication) error) error {
 		}
 		sequence, state := s.current.Sequence, s.current.State
 		var r request
+		var started time.Time
 		select {
 		case <-ctx.Done():
 			return nil
@@ -202,6 +223,7 @@ func (s *Service) Run(ctx context.Context, emit func(Publication) error) error {
 			if ctx.Err() != nil {
 				return nil
 			}
+			started = time.Now()
 			s.advance(ctx)
 		}
 		if ctx.Err() != nil {
@@ -221,7 +243,9 @@ func (s *Service) Run(ctx context.Context, emit func(Publication) error) error {
 		if err != nil {
 			return err
 		}
-		if s.player != nil && s.current.State != "playing" {
+		if s.polling != nil {
+			timer.Reset(s.polling.schedule.wait(time.Since(started)))
+		} else if s.current.State != "playing" {
 			timer.Stop()
 		} else if sequence != s.current.Sequence || state != s.current.State {
 			timer.Reset(s.interval)

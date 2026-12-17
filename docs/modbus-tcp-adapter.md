@@ -1,12 +1,12 @@
-# Read-only Modbus TCP adapter: offline evidence
+# Read-only Modbus TCP adapter: evidence and limits
 
-**No supported Deye profile yet.** The target is a SUN-12K-SG05LP3-EU through its Wi-Fi logger. Neither standard Modbus TCP nor port 502, unit, current firmware or register layout is established for this installation. No physical reads have been made for this work. The [plan](plans/0.5.0-read-only-modbus-tcp-adapter.md) separates the transport milestone from enabling a logger.
+**No supported Deye profile yet.** The target is a SUN-12K-SG05LP3-EU through its Wi-Fi logger. The [installation report](hardware-validation.md#installation-report-2026-12-17) identifies logger firmware `DYDA_WiBLE_1.7.2`. One [approved TCP connection](hardware-validation.md#approved-tcp-connection-2026-12-17) succeeded on port 502 without sending application data. A separate [Modbus TCP version read](hardware-validation.md#approved-protocol-version-read-2026-12-17) succeeded with unit 1. The [outage sample](hardware-validation.md#approved-outage-sample-2026-12-17) looked correct to the owner; the owner confirmed approximate [restoration readings](hardware-validation.md#approved-restoration-sample-2026-12-17) and connected status. Relay bits 2 and 3 changed together, leaving the grid bit unresolved. The [plan](plans/0.5.0-read-only-modbus-tcp-adapter.md) separates the transport milestone from enabling a logger.
 
 ## Source selection and safety
 
 - The shipped `deye-monitord` accepts exactly one `--simulate NAME` (15 scenarios, five-second default, optional `--paused`). Missing, duplicate, unknown and hardware options fail before bus access. The base unit selects nothing. There is **no** endpoint flag, device default, environment override, discovery or automatic fallback. Do not use the fixture addresses on a device.
-- Only the daemon may acquire logger data. Tests construct its polling service **instead** of playback. The [source](../internal/modbus/source.go) is private; only `_test.go` supplies a profile. It requires numeric loopback, nonzero port, unit 1–247, a clock, two complete range/decoder definitions and a caller deadline before dialing. Tests allocate an ephemeral port. No production read ranges are authorized.
-- [Framing](../internal/modbus/frame.go) uses only the Go standard library. The only request is FC03 Read Holding Registers, never a write, diagnostic or control function. No arbitrary client API. A poll makes at most one connection and two serial requests. No retries inside the adapter, alternate protocols, ranges, ports or unit IDs. No address, credentials or serial in `MODBUS-TCP`, the source ID used by polling tests.
+- Only the daemon may acquire logger data. Tests construct its polling service **instead** of playback. The [source](../internal/modbus/source.go) is private; only `_test.go` supplies a profile. It requires numeric loopback, nonzero port, unit 1–247, a clock, a fixed plan with complete range/decoder definitions and a caller deadline before dialing. Loopback tests allocate an ephemeral port; the paced wire tests use only in-memory streams. No production read ranges are authorized.
+- [Framing](../internal/modbus/frame.go) uses only the Go standard library. The only request is FC03 Read Holding Registers, never a write, diagnostic or control function. No arbitrary client API. A poll makes at most one connection. The original loopback fixture issues two serial requests; the candidate paced plans issue at most six. No retries inside the adapter, alternate protocols, ranges, ports or unit IDs. No address, credentials or serial in `MODBUS-TCP`, the source ID used by polling tests.
 
 ## What the references establish
 
@@ -16,15 +16,59 @@
 | [Deye SUN-3/4/5/6/8/10/12K-SG05LP3-EU-SM2 datasheet](https://www.deyeinverter.com/deyeinverter/2026/09/14/BDatasheetSUN-3-12K-SG05LP3-EU-SM220260911en.pdf), filename date 20260911, technical data, Communication Interface | Lists WIFI, RS485 and CAN. Different suffix; no proof of logger protocol or register semantics for the target. |
 | [Community-hosted Deye Modbus RTU Protocol V118](https://github.com/user-attachments/files/16597960/Deye.Modbus.protocol.V118.pdf), cover, PDF pp.5 and 20 | Generic three-phase entry and grid-side relay material, not an established match for SG05LP3-EU or its Wi-Fi transport. No relay bit adopted. |
 | [ha-solarman deye_hybrid.yaml](https://github.com/davidrapan/ha-solarman/blob/84982c5be1cda2c9642d87dd37e2bffd4aef6b83/custom_components/solarman/inverter_definitions/deye_hybrid.yaml), revision `84982c5be1cda2c9642d87dd37e2bffd4aef6b83`, lines 1–7, 790–798 and 889–896 | Community V118 reference and model-dependent grid/load scaling. Not evidence to select a variant. [MIT](https://github.com/davidrapan/ha-solarman/blob/84982c5be1cda2c9642d87dd37e2bffd4aef6b83/license) requires retaining notices for copies or substantial portions. No implementation or tables imported. |
-| [Discussion 1159](https://github.com/davidrapan/ha-solarman/discussions/1159), 15 and 20 September and October 2026 | Different 8K single-phase device, reports involving 1.6.2, 1.7.1 and 1.7.2 and TCP availability. `DYDA_WiBLE_1.6.2` is historical, not a current firmware measurement. Port 502 is a candidate only. |
+| [Discussion 1159](https://github.com/davidrapan/ha-solarman/discussions/1159), 15 and 20 September and October 2026 | Different 8K single-phase device, reports involving 1.6.2, 1.7.1 and 1.7.2 and TCP availability. `DYDA_WiBLE_1.6.2` is historical, not a current firmware measurement. This discussion alone does not establish the port. |
 
 The specifications and vendor PDFs are references, not bundled assets or permission to redistribute them. No third-party code, new module, private capture or local configuration is part of the fixtures.
 
 Standard TCP uses a seven-byte MBAP header including the unit, followed by the PDU. Serial RTU uses address and CRC framing; carrying an RTU frame over TCP does not make it MBAP. A proprietary logger envelope may wrap another protocol. None of these alternatives is detected or attempted. TCP alone does not authenticate a device.
 
+The [relay and grid exchange review](hardware-validation.md#relay-and-grid-exchange-review) distinguishes the grid and GEN port flags and the three candidate power totals. The [625/690 comparison](hardware-validation.md#approved-grid-exchange-sample-2026-12-17) matched the displayed 2.74 kW import. Zero and export are unverified. No new read ranges are enabled.
+
+## Provisional SG05LP3 replay
+
+The [test-only decoder](../internal/modbus/sg05lp3_test.go) consumes one cycle of sanitized FC03 payloads, not network frames. The [replay tests](../internal/modbus/sg05lp3_replay_test.go) use the outage, restoration and first and last charging trial samples from the [installation observations](hardware-validation.md). Timestamps model the one-second request spacing, not the real intervals between sessions. No endpoint, serial, packet capture or selectable read plan is included.
+
+- Interpret big-endian words 598–600 as ordered input voltages in tenths of V, 588 as SOC in percent and 590 as signed W (negative charge, positive discharge). The processor validates SOC. Synthetic arithmetic boundaries do not establish device sentinel rules.
+- For the provisional load estimate, require 653 and 659 in the same cycle, low word first, high word zero and low sign bit clear. Use the earlier receipt for age. This does not establish atomicity, full-width encoding or whole-home coverage.
+- The provisional relay hypothesis uses only bit 2 of 552. Ignore bit 3 (GEN/Smart Load) for grid decisions. A supplied relay payload of the wrong size or with bits outside the five documented positions is invalid, superseding cached relay evidence. See the [relay decision review](hardware-validation.md#relay-decision-review-offline). The [grid tests](../internal/modbus/sg05lp3_grid_test.go) vary the two bits independently using synthetic cases, not additional hardware evidence. The shared processor still owns grid decisions: contradictory evidence gives unknown, and a timeout cannot confirm an outage.
+- Replay the separate grid comparison as three strictly ordered receipts, 690 → 625 → 690. Require both high words to be zero and the low sign bit clear; use the earliest receipt for age. The positive sample yields 2742 W import. Zero is tested synthetically and never means grid loss. Nonzero high words, ambiguous signs and incomplete reads yield no import update. Export is unavailable, not inferred zero.
+- Missing blocks do not refresh cached measurements. Wrong-sized non-relay payloads are omitted by the decoder. Solar and other unsupported fields stay unavailable. Independent observation sessions start fresh baselines, not artificial alerts.
+
+The [private-bus replay](hardware-validation.md#private-bus-sg05lp3-replay) exercises these conversions through the paced scheduler, processor, CLI and GJS without opening a logger socket. The existing loopback tests separately cover framing and TCP failure.
+
+This decoder is excluded from normal builds. The two-block loopback guard and default four-second deadline are unchanged. The separate [paced schedule](daemon.md#lifecycle-and-scheduling) models the six-read trial without enabling device access. Nine one-second-spaced requests would already consume eight seconds before the final reply, so the exchange sample is not appended to that cycle.
+
+## Alternating acquisition plans
+
+The private [paced executor](../internal/modbus/paced.go) and [transport](../internal/modbus/source.go) share the existing MBAP validator. Only a [test fixture](../internal/modbus/sg05lp3_plan_test.go) binds the candidate offsets and decoder. Its source ID is `SIM:sg05lp3-plan`, unit 1, with a test-injected stream. No endpoint is selected by the application. A separate [six-cycle hardware trial](hardware-validation.md#approved-alternating-trial-2026-12-17) validated all 33 replies using these plans in a temporary daemon build, not a selectable source.
+
+| Plan | FC03 requests in order (decimal wire offsets) | Normal cadence |
+| --- | --- | --- |
+| Core | 552, 598–600, 653, 659, 588, 590 | First and every other slot |
+| Exchange | 552, 598–600, 690, 625, 690 | Next slot after a complete core read with usable load |
+
+Only 598–600 is a contiguous three-word read. Every other request reads one word. No gap filling or speculative reads. Load precedes battery in this design, unlike the original hardware trial. The two plans each start with relay and all three phases; they are not two concurrent schedulers.
+
+- The paced daemon starts slots at least 10 s apart. The adapter spaces request starts at least 1 s apart and limits the dial and each request to 3 s or the remaining overall deadline, whichever is shorter. The full attempt, including waits, is capped at 8 s. Cancellation interrupts spacing or blocked I/O and discards the cycle.
+- Failure before both initial replies validate returns a failed acquisition. Never publish a fresh relay by itself against cached phase values after a failed phase read. After both replies, a later wire failure stops the plan, preserving complete fields only. The processor treats this as online partial data. Repeated partial reads can starve exchange; old import still expires.
+- Each attempt builds fresh decoder state. An incomplete load pair or inconsistent exchange bracket cannot refresh the respective timestamp. Retain earlier values only through the processor. At normal cadence relay and phases refresh about every 10 s, load, battery and import about every 20 s. These are independently timed samples, not a simultaneous power balance. Freshness remains 30 s per field.
+- After exchange, a failed or incomplete core attempt, or a gap of at least two nominal slots since core start, prioritize core. There is no retry inside a slot. Backoff and recovery remain daemon responsibilities.
+
+[Wire tests](../internal/modbus/paced_test.go) run `NewPacedPolling` with the unscaled schedule under virtual time. They check literal requests and timestamps, reject non-loopback configuration, interrupt pacing and blocked reads, preserve good fields after a later exception and verify aging, backoff and core-first recovery. The independent [client replay](hardware-validation.md#private-bus-sg05lp3-replay) tests display and alert decisions without a transport. Neither enables a hardware profile or production notifications.
+
+## Restricted publication boundary
+
+The private [SG05LP3 filter](../internal/modbus/restricted.go) sits between the candidate source and the shared processor. Only tests bind it to a source. It preserves source identity, transport errors and original receipt times. It starts with an empty measurement set, so adding a decoder field cannot silently expose it to clients.
+
+- Pass through inverter-visible load, SOC, L1–L3 grid voltages and positive import. A missing block ages independently. A decoded zero or negative import is explicitly invalid in this restricted path, not evidence of a verified zero, export or outage. This supersedes a prior positive value rather than displaying it as current. The unrestricted synthetic replay still exercises valid zero flow.
+- Omit the relay. The daemon therefore evaluates grid as unknown, even with three zero voltages. No grid transition or alert can be confirmed. This is separate from the provisional relay hypothesis tested in the unrestricted replay.
+- Pass through both battery power magnitudes from register 590 with the same receipt time. The [full-SOC comparison](hardware-validation.md#approved-battery-pairs-2026-12-17) supports discharge even at 100% SOC. Do not apply an idle threshold or infer grid state from battery direction. Export, PV and all other unlisted fields remain unavailable.
+
+The [restricted integration test](../internal/modbus/restricted_integration_test.go) uses the real pacing intervals, in-memory FC03 frames and a private bus. It verifies the compiled CLI and recording GJS client together. Neither the model-specific decoder nor the register plans are available to the installed command. There is no live activation or fallback.
+
 ## Mapping and fixture provenance
 
-**Every Deye row below is unsupported**: production function, published numbering, wire offset, width, signedness, byte and word order, scale, units, direction, validity and sentinel rules are unknown for this target. Confidence in a production mapping: none. The engineering outputs are project conventions, not verified device meanings.
+**Every Deye row below is unsupported for production.** The following synthetic layout is separate from the provisional SG05LP3 replay. Its addresses, scales, signs and sentinel rules are not device evidence.
 
 The remaining columns define an original **synthetic test specification only**. [Handwritten hex](../internal/modbus/profile_test.go) has no capture or identifying metadata to sanitize. No encoder generates expected data. Unit 7, FC03 for every row, A = wire `0x1000` count 11 and B = `0x2000` count 5. Offsets below are zero-based hexadecimal wire bases plus decimal register indices, not published register numbers or 4xxxx notation. Big-endian bytes, high word first; U/S denote unsigned/two's-complement bit widths. Scale ×1 unless shown. No reserved codes except those stated. Signed splits take the indicated magnitude, zero on the opposite side, both zero at zero.
 
@@ -50,7 +94,7 @@ The remaining columns define an original **synthetic test specification only**. 
 
 No totals are inferred from phases or incomplete inputs. Neither grid flow, zero import nor voltage alone substitutes for the relay.
 
-## Acquisition and publication
+## Two-block loopback acquisition and publication
 
 `session.Serve` must win ownership before `daemon.NewPolling`'s service runs. Each acquisition uses one four-second budget including dial and both blocks. The socket deadline is absolute; cancellation closes blocked I/O. Every exit closes the stream, so a late reply cannot enter a new poll. A short request write fails. Each range must fit 16-bit addressing and contain 1–125 registers; the reply PDU buffer is 252 bytes. Read the full header and declared PDU, checking transaction (1 then 2), protocol zero, unit, exact length, function and byte count. An exception must have function `83` hex and one nonzero code; no exception produces measurements.
 
@@ -75,6 +119,9 @@ make check-extension
 Focused equivalents without Make:
 
 ```sh
+go test -count=1 -timeout=30s -run TestSG05LP3 ./internal/modbus
+go test -race -count=20 -timeout=60s -run TestSG05LP3Paced ./internal/modbus
+go test -race -tags=integration,extension -count=1 -timeout=50s -run 'Test(RestrictedSG05LP3|SG05LP3FullSOC)' ./internal/modbus
 go test -count=1 -timeout=30s -run 'Test(Frames|Boundaries|Configuration)$' ./internal/modbus
 go test -race -count=20 -timeout=60s -run 'Test(Acquisition|Interrupt)$' ./internal/modbus
 go test -tags=integration -count=1 -timeout=90s -run TestPollingCLI ./internal/modbus
@@ -86,6 +133,8 @@ go test -tags=integration,extension -count=1 -timeout=90s -run TestPollingExtens
 - A missing prerequisite is a test environment failure, not permission to try another address or the normal bus. A request mismatch means check the handwritten plan and MBAP lengths; a timeout means check the fake peer and shared budget, not the grid. Unsupported simulation controls are expected for polling. `make sim` checks playback only.
 
 ## Before enabling a profile and future 0.7.0 comparison
+
+The [0.7.0 validation record](hardware-validation.md) tracks offline checks, suspend handling and outstanding installation evidence. No ranges in this guide are authorized for live use.
 
 1. Obtain a shareable vendor reference identifying the exact model, inverter and logger firmware applicability, supported local protocol, port and unit conventions. Require revision/page evidence for permitted read functions, block boundaries, published-to-wire numbering, ordering, scales, signedness, sentinels and actual relay semantics. Leave unsupported fields absent.
 2. Request only sanitized, permitted request/response bytes paired with independent display observations and relative times. Exclude network details, identifiers, secrets, unrelated registers and private captures. Check fixture redistribution rights. Review fixed ranges and configuration separately before any live option is introduced.

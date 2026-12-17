@@ -87,6 +87,10 @@ func serveLogger(t *testing.T, b *testbus.Bus, src *countedSource) func() {
 	policy.FreshFor = telemetry.PollInterval / 2
 	svc, err := daemon.NewPolling(src, policy)
 	integrationOK(t, err)
+	return servePolling(t, b, svc)
+}
+
+func servePolling(t *testing.T, b *testbus.Bus, svc *daemon.Service) func() {
 	ctx, cancel := context.WithCancel(b.Ctx)
 	done := make(chan error, 1)
 	go func() { done <- session.Serve(ctx, svc) }()
@@ -118,7 +122,10 @@ func expectRequest(t *testing.T, conn net.Conn, request string) {
 
 func TestPollingCLI(t *testing.T) { testPollingClients(t, nil) }
 
-func testPollingClients(t *testing.T, extension func(*testing.T, *testbus.Bus) (func(cliRecord), func())) {
+type consumerFactory func(*testing.T, *testbus.Bus) (func(cliRecord, string), func())
+
+func buildCLI(t *testing.T) string {
+	t.Helper()
 	bin := filepath.Join(t.TempDir(), "deye-monitor")
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 	defer cancel()
@@ -126,7 +133,11 @@ func testPollingClients(t *testing.T, extension func(*testing.T, *testbus.Bus) (
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build CLI: %v: %s", err, out)
 	}
+	return bin
+}
 
+func testPollingClients(t *testing.T, extension consumerFactory) {
+	bin := buildCLI(t)
 	b := testbus.New(t)
 	t.Setenv("DBUS_SESSION_BUS_ADDRESS", b.Address)
 	bus, err := dbus.Connect(b.Address, dbus.WithContext(b.Ctx))
@@ -146,7 +157,7 @@ func testPollingClients(t *testing.T, extension func(*testing.T, *testbus.Bus) (
 		return c
 	}
 
-	compare, finish := func(cliRecord) {}, func() {}
+	compare, finish := func(cliRecord, string) {}, func() {}
 	if extension != nil {
 		compare, finish = extension(t, b)
 	}
@@ -158,7 +169,7 @@ func testPollingClients(t *testing.T, extension func(*testing.T, *testbus.Bus) (
 		if r.Type != "service_unavailable" || r.Owner != "" || r.Measurements != nil || r.Transition != nil {
 			t.Fatalf("service loss: %+v", r)
 		}
-		compare(r)
+		compare(r, "")
 	}
 	absent()
 	var previous string
@@ -213,7 +224,7 @@ func testPollingClients(t *testing.T, extension func(*testing.T, *testbus.Bus) (
 			if !reflect.DeepEqual(status, live) {
 				t.Fatalf("status %s differs from watch %+v", out, live)
 			}
-			compare(status)
+			compare(status, "")
 			return status
 		}
 		initial := check("1", "", "unknown")

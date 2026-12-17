@@ -1,6 +1,6 @@
 # Deye Monitor roadmap
 
-**Current stage — 0.6.0 complete offline; production mapping still blocked.** See the [evidence and limits](modbus-tcp-adapter.md). Milestone completion is separate from publication; no release dates have been set.
+**Current stage — [0.7.0-preview.1](hardware-validation.md#first-local-preview) built locally (simulation only).** Offline verification is complete. Relay validation and recovery after actual communication loss remain open for 0.7.0. See the [plan](plans/0.7.0-hardware-validation-and-reliability.md) and [offline results and hardware gates](hardware-validation.md). Milestone completion is separate from publication; no release dates have been set.
 
 ## Milestones
 
@@ -13,7 +13,7 @@
 | 0.5.0 | Offline verified; model profile open | Read-only Modbus TCP adapter | The adapter decodes fixture data, handles partial reads and timeouts, and connects to the same processing path as the simulator. Live compatibility remains provisional. |
 | 0.5.1 | Complete | [Panel refinement](plans/0.5.1-panel-refinement.md) | One accessible button distinguishes grid and communication states, shows load and battery, names missing phases in the menu, and supports English and Ukrainian. |
 | 0.6.0 | Complete | [Notifications and preferences](plans/0.6.0-notifications-and-preferences.md) | Each confirmed transition produces at most one enabled alert. Lost communication cannot trigger an outage alert. Display changes leave polling uninterrupted. |
-| 0.7.0 | Planned | Hardware validation and reliability | Read-only observations confirm the logger protocol, load measurement, relay state, phase voltage and power directions on the target installation. Recovery after communication loss is documented. |
+| 0.7.0 | [Planned reopening passed](hardware-validation.md#approved-planned-pause-2026-12-17); relay and fault recovery pending | [Hardware validation and reliability](hardware-validation.md) | Read-only observations confirm the logger protocol, load measurement, relay state, phase voltage and power directions on the target installation. Recovery after communication loss is documented. |
 | 1.0.0 | Planned | First stable release | Installation and upgrade steps are reproducible, supported hardware and limitations are documented, and the public interfaces and release checks are defined. |
 
 ## Dependencies and progress
@@ -34,6 +34,6 @@ The [reference scenario](deye-monitor-architecture.md#reference-scenario--outage
 2. **No false outage:** the same client stays silent on timeout, loss, expiry and first recovery, including reference #10–15. No change is reconstructed from cached values.
 3. **Uninterrupted polling:** [loopback tests](../internal/modbus/extension_test.go) edit display settings between counted reads while retaining the subscription and publication. Shell updates the threshold and battery display on paused #32 without stepping.
 
-The first hardware target is the Deye SUN-12K-SG05LP3-EU. Verify the logger protocol and port with an actual read before claiming compatibility. Keep unobserved operating states listed as open questions.
+The first hardware target is the Deye SUN-12K-SG05LP3-EU. The [version read](hardware-validation.md#approved-protocol-version-read-2026-12-17) and [2.74 kW import](hardware-validation.md#approved-grid-exchange-sample-2026-12-17) matched the display report. The [provisional decoder](modbus-tcp-adapter.md#provisional-sg05lp3-replay) and [paced schedule](../internal/daemon/paced_test.go) passed a [17-publication CLI and GJS replay](hardware-validation.md#private-bus-sg05lp3-replay) on a private bus, not a live recovery test. The [alternating core and exchange plans](modbus-tcp-adapter.md#alternating-acquisition-plans) passed offline wire and scheduler tests and a separate [33-request hardware trial](hardware-validation.md#approved-alternating-trial-2026-12-17). The [restricted integration](hardware-validation.md#restricted-integration-evidence) passed offline only. The [full-SOC discharge comparison](hardware-validation.md#approved-battery-pairs-2026-12-17) matched approximately. The [recovery rehearsal](hardware-validation.md#recovery-rehearsal-and-proposed-checks) separates a planned pause from a timeout under virtual time. The [planned hardware pause](hardware-validation.md#approved-planned-pause-2026-12-17) verified reopening and cache reset. Relay semantics and recovery after actual communication loss remain open. No hardware source is selectable.
 
 Update a milestone when work starts, a dependency blocks it or its acceptance criteria are met. Link the relevant tests, change or release when marking work complete. Track release history separately in the changelog once releases begin.
