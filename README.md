@@ -2,7 +2,9 @@
 
 Deye Monitor is a local, read-only monitoring project for Deye hybrid inverters on Linux. The goal is to show current load power, grid connection status, and battery charge in the GNOME top bar and the terminal without relying on a cloud service.
 
-**0.8.0 — live monitoring (limited hardware validation, not a production release).** The [opt-in daemon source](docs/daemon.md#live-monitoring) targets one SUN-12K-SG05LP3-EU installation. Only the daemon reads the local logger. Both clients show the same load, phase voltages, battery SOC and direction, and positive import when available. **Live grid state stays unknown and grid alerts are off** until the relay is independently verified. During a [physical suspend check](docs/hardware-validation.md#post-wake-network-recovery-2026-12-18), the daemon cleared old readings after wake and recovered from an unreachable network on the first scheduled retry.
+**0.9.0-dev — per-user packaging and stabilization.** See the [bundle guide](docs/user-bundle.md) and [unreleased changes and migration notes](CHANGELOG.md). This is not a production release.
+
+**Live monitoring has limited hardware validation.** The [opt-in daemon source](docs/daemon.md#live-monitoring) targets one SUN-12K-SG05LP3-EU installation. Only the daemon reads the local logger. Both clients show the same load, phase voltages, battery SOC and direction, and positive import when available. **Live grid state stays unknown and grid alerts are off** until the relay is independently verified. During a [physical suspend check](docs/hardware-validation.md#post-wake-network-recovery-2026-12-18), the daemon cleared old readings after wake and recovered from an unreachable network on the first scheduled retry.
 
 ## Monitor from the terminal
 
@@ -24,16 +26,24 @@ go run ./cmd/deye-monitor watch --json
 
 See the [daemon guide](docs/daemon.md) for playback, private-bus tests and optional systemd user installation, and the [D-Bus API](docs/dbus-api.md) for monitoring and controls. The first build can download Go dependencies. There is no selectable production profile.
 
+## Per-user development bundle
+
+**0.9.0-dev is for the current user only.** `make bundle` produces a Linux amd64 `.tar.gz` and companion SHA-256 file in `.build/dist/`. The archive includes both binaries, an unconfigured systemd **user** unit, an optional GNOME Shell 51 ZIP, licenses and [setup instructions](docs/user-bundle.md). Building never installs, enables a service or contacts the logger. No Go toolchain is needed to run the binaries.
+
+The [per-user installer](docs/user-bundle.md#optional-per-user-placement) handles binaries and optional components. Keep the verified bundle for removal and back up manual installations before upgrading. The [persistent user service guide](docs/user-bundle.md#persistent-user-service) explains how to choose one source, keep the logger address private and switch modes safely. Neither example is activated by installation.
+
+Use `make check-bundle` to rebuild and inspect the archive. `make test-bundle` also exercises installation, rollback and removal in disposable directories and runs the extracted CLI, daemon and extension modules in a temporary user environment on a private D-Bus session. It uses simulation only. See [build requirements](CONTRIBUTING.md#build-the-user-bundle). Check the version without D-Bus using `deye-monitor version` or `deye-monitord --version`.
+
 ## First local preview
 
-`make preview` builds the 0.8.0 CLI, daemon and GNOME Shell 51 bundle in `.build/0.8.0-preview/`. It requires Go, `gnome-extensions`, `glib-compile-schemas` and `msgfmt`. It does not install anything or start monitoring. Run the following commands in separate terminals on the same session bus:
+`make preview` builds loose development binaries and the GNOME Shell 51 ZIP in `.build/preview/`. It requires Go, `gnome-extensions`, `glib-compile-schemas` and `msgfmt`. It does not install anything or start monitoring. Run the following commands in separate terminals on the same session bus:
 
 ```sh
-.build/0.8.0-preview/deye-monitord --simulate reference
+.build/preview/deye-monitord --simulate reference
 ```
 
 ```sh
-.build/0.8.0-preview/deye-monitor watch --json
+.build/preview/deye-monitor watch --json
 ```
 
 The reference scenario simulates an outage and recovery. `SIM:reference` is not a reading from your inverter. Stop each process with Ctrl+C. See the [validation record](docs/hardware-validation.md#first-local-preview) for the remaining hardware limits.

@@ -2,6 +2,8 @@
 
 The daemon is a foreground process for one Linux user session. Choose simulation or live monitoring explicitly. No source is selected by the base unit. There is no discovery, cloud access, persistent history or automatic fallback.
 
+`deye-monitord --version` prints the local build and exits without a source, bus connection or logger access. Use this option alone. The [per-user bundle](user-bundle.md) includes a matching CLI and an unconfigured user unit. There is no system-wide installation mode.
+
 ## Start and inspect
 
 Use Go 1.27.5 or newer. The first build may download `github.com/godbus/dbus/v5` v5.2.4 for the session transport and its indirect dependency `golang.org/x/sys` v0.27.0. Run in a desktop session with `DBUS_SESSION_BUS_ADDRESS` set. For a private session, first run `dbus-run-session -- bash` and run the daemon and inspection commands from that same shell (background the daemon with `&` if needed).
@@ -65,6 +67,8 @@ One loop serializes control requests, the player, its processor and ordered sign
 Ctrl+C or SIGTERM cancels work, stops scheduling and closes the connection, releasing the name. No fork or per-client acquisition worker runs. Exit 0 means help or graceful shutdown, 2 means configuration error or occupied name, 1 means runtime failure (including a disconnected bus). `slog` writes startup, controls, health changes, confirmed transitions and shutdown to stderr. Simulated timeouts are not daemon failures. A missing bus is not evidence of a grid outage.
 
 ## Optional development installation
+
+For a packaged installation, follow the [persistent user service guide](user-bundle.md#persistent-user-service) instead of the manual example below. Choose either the [simulation](../systemd/simulation.conf.example) or [live](../systemd/live-sg05lp3.conf.example) drop-in as `source.conf`, never both. Move any old manual `simulation.conf` out of the drop-in directory first. The live example reads a private user environment file; editing it does not change a running process.
 
 Only run these commands if you want a user service. Stop the foreground process first. These examples assume the default user paths and **no existing files at the destinations**. Do not overwrite an existing installation. The base unit deliberately has no source and exits 2 without configuration. The named development drop-in explicitly selects simulated data.
 

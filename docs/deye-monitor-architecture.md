@@ -12,7 +12,9 @@ One local service interprets measurements for both the desktop and the command l
 
 The first release monitors one Deye SUN-12K-SG05LP3-EU through its Wi-Fi logger in a single user session. Hardware access is read-only. The service keeps the latest measurements in memory and works on the local network independently of Deye Cloud. Inverter control, historical storage and cloud synchronization are outside this release.
 
-The Go client shares only the wire contract (`internal/protocol`) with the service. `internal/client` tracks owner and publication order; `internal/cli` renders results and dispatches commands. The GJS extension uses the same [subscription workflow](dbus-api.md#following-snapshots-in-go-and-gjs) independently over a private Gio session connection. It does not spawn the CLI.
+[Packaging](user-bundle.md) is per-user only. The optional unit belongs to the systemd user manager, and the extension keeps schemas and translations inside its own user directory. Neither installation nor version reporting selects a telemetry source.
+
+The Go client shares the wire contract (`internal/protocol`) and build identity (`internal/buildinfo`) with the service. `internal/client` tracks owner and publication order; `internal/cli` renders results and dispatches commands. The GJS extension uses the same [subscription workflow](dbus-api.md#following-snapshots-in-go-and-gjs) independently over a private Gio session connection. It does not spawn the CLI.
 
 ## Components and ownership
 

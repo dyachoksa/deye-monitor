@@ -85,7 +85,7 @@ Run from the repository root. Ordinary Go checks do **not** exercise GJS. Use Go
 export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent
 export GOCACHE="$PWD/.build/go-cache" GOPROXY=off # requires cached Go modules
 make check-extension           # test-extension + test-extension-integration
-make review-shell              # separate: dark, light, high contrast and Ukrainian
+make review-shell              # separate: dark, light and high contrast in English and Ukrainian
 ```
 
 Without Make, keep the same exports:
@@ -104,7 +104,9 @@ go build -o .build/ ./cmd/...
 bash tests/shell/review.sh dark
 bash tests/shell/review.sh light
 bash tests/shell/review.sh contrast
-bash tests/shell/review.sh uk
+bash tests/shell/review.sh uk-dark
+bash tests/shell/review.sh uk-light
+bash tests/shell/review.sh uk-contrast
 ```
 
 [Unit fixtures](../tests/extension/unit.js) check metadata, actual variants, ordering above 2^53, quality, formatting, late callbacks and teardown. The [integration harness](../tests/extension/integration_test.go) runs both compiled commands and a [GJS consumer](../tests/extension/consumer.js) on temporary buses. It [compares presentation semantics](../tests/extension/view_test.go) against CLI JSON by owner and sequence, including all 17 fields, every frame of all 15 discovered scenarios, replay, service replacement during a getter and a new bus behind the same address. JSON is a test oracle only. Repeat with `go test -race -tags=integration,extension -count=5 -timeout=90s ./tests/extension ./internal/client ./cmd/deye-monitor`.
@@ -116,6 +118,8 @@ The separate [SG05LP3 private-bus replay](hardware-validation.md#private-bus-sg0
 The [restricted replay](hardware-validation.md#restricted-integration-evidence) instead uses full-speed pacing and in-memory Modbus frames. The recording client must show 100% SOC with a discharge arrow for 115 W discharge, unknown grid and no alerts. It is distinct from the provisional relay replay above.
 
 ### Actual Shell review
+
+[0.9.0 review results](plans/0.9.0-packaging-and-stabilization.md#phase-5b--isolated-desktop-review) cover six language and appearance combinations. The older `uk` argument remains available for the unscaled Ukrainian default appearance.
 
 [review.sh](../tests/shell/review.sh) is opt-in. Read it before running. It expects Bash, GNU coreutils, Bubblewrap with unprivileged namespaces, the development host's merged `/usr` layout (`/usr/lib64`, `/etc/ld.so.cache`, fonts), English and Ukrainian UTF-8 locales, software rendering, GNOME Shell 51.2, gsettings, gnome-extensions, gdbus and D-Bus tools. It runs the installed Shell with `--wayland --no-x11 --headless --virtual-monitor` **inside** a disposable namespace with empty home and runtime paths, keyfile settings, separate private session and system buses without activation, and no host display, network or home mount. Only a fresh `.build/shell-*` output directory is mounted writable from the host. It never replaces your Shell. Do not run the inner commands on their own, install [the probe](../tests/shell/probe.js) on a desktop or remove isolation to work around permission errors. Use a disposable GNOME VM instead if unsupported. The old `--nested` flag is not in this version's help.
 
@@ -130,6 +134,8 @@ The probe waits for the expected sequence, uses virtual keys and captures the is
 **0.4.0 evidence:** ran and inspected real Shell 51.2 virtual displays, dark 1280×720, light 1280×720 with 140% text and high contrast 1024×700 with 125% text. Space, End, Home and Escape exercised with the button focused; open-menu updates, service loss/restart and repeated teardown verified. A separate long-label stress check wrapped the text. This is neither standalone GJS alone nor a test of a normal logged-in desktop. Full RTL layout, fractional/HiDPI monitor scaling, screen-reader output, translated catalogs and coexistence with a crowded customized panel still need desktop review. An Arabic language override alone did not establish RTL. Hardware assumptions remain [unverified](deye-monitor-architecture.md#hardware-validation-boundary).
 
 ## Optional per-user development installation
+
+For the packaged ZIP, see [per-user placement](user-bundle.md#optional-per-user-placement). Its `metadata.json` reports the same development `version-name` and `revision` as the bundled commands. The source metadata carries the version name; packaging adds the revision without modifying the source. Neither method requires system-wide installation.
 
 Only if you want to change a session, preferably in a disposable GNOME 51.2 VM. Check for existing copies first. The commands assume Bash, a standard XDG data path and the repository root. The final `mkdir` must succeed; it refuses existing files, directories and symlinks.
 

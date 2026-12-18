@@ -6,7 +6,7 @@ export SCENARIO
 
 .DEFAULT_GOAL := help
 .PHONY: help build fmt fmt-check vet lint test test-race coverage coverage-html check sim sim-list daemon cli test-integration test-integration-race clean
-.PHONY: preview extension-resources check-extension test-extension test-extension-integration review-shell
+.PHONY: bundle check-bundle test-bundle measure-bundle preview extension-resources check-extension test-extension test-extension-integration review-shell
 
 help: ## Show available development commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  make %-16s %s\n", $$1, $$2}' Makefile
@@ -16,7 +16,19 @@ build: ## Build all Go packages
 	mkdir -p .build
 	$(GO) build -o .build/ ./cmd/...
 
-PREVIEW_DIR := .build/0.8.0-preview
+PREVIEW_DIR := .build/preview
+
+bundle: ## Build and verify a Linux amd64 per-user archive without installing
+	GO="$(GO)" python3 -B tools/bundle.py
+
+check-bundle: bundle ## Check per-user bundle contents and failure cases
+	GO="$(GO)" python3 -B tools/test_bundle.py BundleTest
+
+test-bundle: bundle ## Check archive, disposable user lifecycle and private-bus runtime
+	GO="$(GO)" python3 -B tools/test_bundle.py
+
+measure-bundle: bundle ## Measure packaged daemon resources on a disposable Linux session bus
+	python3 -B tools/measure.py
 
 preview: extension-resources ## Build a local preview and GNOME Shell bundle without installing
 	mkdir -p $(PREVIEW_DIR)
@@ -60,7 +72,9 @@ review-shell: extension-resources build ## Exercise isolated Shell 51.2 with Bub
 	bash tests/shell/review.sh dark
 	bash tests/shell/review.sh light
 	bash tests/shell/review.sh contrast
-	bash tests/shell/review.sh uk
+	bash tests/shell/review.sh uk-dark
+	bash tests/shell/review.sh uk-light
+	bash tests/shell/review.sh uk-contrast
 
 fmt: ## Format Go sources in place
 	$(GOFMT) -w .
@@ -98,7 +112,8 @@ sim: ## Run the reference scenario or set SCENARIO=outage
 sim-list: ## List simulation scenarios
 	@$(GO) run ./tools/sim --list
 
-clean: ## Remove generated binaries, coverage files and extension resources
+clean: ## Remove generated binaries, bundles, coverage files and extension resources
+	rm -f .build/dist/deye-monitor-*-linux-amd64.tar.gz .build/dist/deye-monitor-*-linux-amd64.tar.gz.sha256
 	rm -f $(PREVIEW_DIR)/deye-monitor $(PREVIEW_DIR)/deye-monitord $(PREVIEW_DIR)/deye-monitor@sdyachok.dev.shell-extension.zip
 	rm -f extension/schemas/gschemas.compiled extension/locale/uk/LC_MESSAGES/deye-monitor.mo
 	rm -f .build/deye.pot .build/deye-monitor .build/deye-monitord .build/coverage.out .build/coverage.html .build/all.out

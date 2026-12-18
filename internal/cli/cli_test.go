@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"sdyachok.dev/deye-monitor/internal/buildinfo"
 	"sdyachok.dev/deye-monitor/internal/client"
 	"sdyachok.dev/deye-monitor/internal/protocol"
 )
@@ -27,9 +28,11 @@ func TestOffline(t *testing.T) {
 			}
 		}
 	}
-	var out, stderr bytes.Buffer
-	if code := Run(t.Context(), []string{"version"}, &out, &stderr); code != 0 || !strings.HasPrefix(out.String(), "deye-monitor ") || stderr.Len() != 0 {
-		t.Fatalf("version: exit %d, stdout %q, stderr %q", code, out.String(), stderr.String())
+	for _, arg := range []string{"version", "--version"} {
+		var out, stderr bytes.Buffer
+		if code := Run(t.Context(), []string{arg}, &out, &stderr); code != 0 || out.String() != "deye-monitor "+buildinfo.String()+"\n" || stderr.Len() != 0 {
+			t.Fatalf("%s: exit %d, stdout %q, stderr %q", arg, code, out.String(), stderr.String())
+		}
 	}
 }
 

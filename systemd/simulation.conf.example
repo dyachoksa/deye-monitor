@@ -1,0 +1,4 @@
+[Service]
+ExecStart=
+ExecStart=%h/.local/bin/deye-monitord --simulate reference
+UnsetEnvironment=DEYE_LOGGER_IPV4

@@ -44,19 +44,22 @@ type harness struct {
 	*testing.T
 	bus         *testbus.Bus
 	dir, socket string
+	env         []string
+	consumer    *exec.Cmd
 	input       io.WriteCloser
 	views       *bufio.Reader
 }
 
-func newHarness(t *testing.T, dir string) *harness {
+func newHarness(t *testing.T, dir string, env ...string) *harness {
 	b := testbus.New(t)
 	// A stable path without a bus GUID lets the same GJS process reconnect.
 	socket := filepath.Join(strings.TrimPrefix(b.Runtime, "XDG_RUNTIME_DIR="), "session")
 	must(t, os.Symlink("bus", socket))
-	h := &harness{T: t, bus: b, dir: dir, socket: socket}
+	h := &harness{T: t, bus: b, dir: dir, socket: socket, env: env}
 	address := "unix:path=" + socket
 	cmd := exec.CommandContext(b.Ctx, "gjs", "-m", "consumer.js", address)
-	cmd.Env = []string{b.Runtime, "DBUS_SESSION_BUS_ADDRESS=" + address, "GSETTINGS_BACKEND=memory", "GIO_USE_VFS=local"}
+	cmd.Env = append(env, b.Runtime, "DBUS_SESSION_BUS_ADDRESS="+address, "GSETTINGS_BACKEND=memory", "GIO_USE_VFS=local")
+	h.consumer = cmd
 	input, err := cmd.StdinPipe()
 	must(t, err)
 	h.input = input
@@ -67,7 +70,7 @@ func newHarness(t *testing.T, dir string) *harness {
 
 func (h *harness) command(name string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(h.bus.Ctx, filepath.Join(h.dir, name), args...)
-	cmd.Env = []string{h.bus.Runtime, "DBUS_SESSION_BUS_ADDRESS=" + h.bus.Address}
+	cmd.Env = append(h.env, h.bus.Runtime, "DBUS_SESSION_BUS_ADDRESS="+h.bus.Address)
 	cmd.Stderr = os.Stderr
 	return cmd
 }

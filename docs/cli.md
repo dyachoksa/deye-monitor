@@ -32,7 +32,7 @@ deye-monitor sim restart
 deye-monitor version
 ```
 
-`-h` or `--help` at the root, after `sim` or after a command prints usage without bus access. `version` uses Go build information, reporting `devel` for local development rather than claiming a published release. No global output flags: put options after the full command, before any argument. The standard Go flag parser also accepts single dashes, `--count=N`, explicit boolean values and `--` to end flags. No prompts. Unknown commands, missing or extra arguments and conflicting `--verbose --json` fail before connecting.
+`-h` or `--help` at the root, after `sim` or after a command prints usage without bus access. `version` (also `--version`) prints the client build without D-Bus. The development version, OS/architecture and Git revision match `deye-monitord --version` from the same build. `-dirty` denotes local changes and `unknown` denotes missing revision data. No global output flags: put options after the full command, before any argument. The standard Go flag parser also accepts single dashes, `--count=N`, explicit boolean values and `--` to end flags. No prompts. Unknown commands, missing or extra arguments and conflicting `--verbose --json` fail before connecting.
 
 ## Reading a snapshot
 
@@ -185,4 +185,4 @@ make test-integration-race
 
 ## Optional installation and limits
 
-If the destination does not exist, `install -Dm755 .build/deye-monitor ~/.local/bin/deye-monitor` installs just the client. Invoke by that path if not on PATH. Remove only your own copy with `rm ~/.local/bin/deye-monitor`. `make clean` removes generated project binaries and coverage files. No service configuration is changed. The CLI has no history, notifications or hardware access. Modbus connectivity, registers, power directions, relay semantics, voltage criteria and installation coverage remain unverified on physical equipment.
+If the destination does not exist, `install -Dm755 .build/deye-monitor ~/.local/bin/deye-monitor` installs just the client. Invoke by that path if not on PATH. Remove only your own copy with `rm ~/.local/bin/deye-monitor`. `make clean` removes generated project binaries and coverage files. No service configuration is changed. The CLI has no history, notifications or hardware access. The [hardware record](hardware-validation.md) documents the limited checks on one SG05LP3 installation. Live grid state remains unknown and grid alerts are disabled pending independent relay verification.

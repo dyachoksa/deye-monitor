@@ -5,12 +5,14 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
 
+	"sdyachok.dev/deye-monitor/internal/buildinfo"
 	"sdyachok.dev/deye-monitor/internal/daemon"
 	"sdyachok.dev/deye-monitor/internal/modbus"
 	"sdyachok.dev/deye-monitor/internal/session"
@@ -25,6 +27,14 @@ func runWithService(args []string, serve func(context.Context, *daemon.Service) 
 	flags := flag.NewFlagSet("deye-monitord", flag.ContinueOnError)
 	// The flag package echoes invalid arguments, which may include a private endpoint.
 	flags.SetOutput(io.Discard)
+	var version bool
+	flags.BoolFunc("version", "print the daemon build and exit", func(value string) error {
+		if len(args) != 1 || value != "true" {
+			return errors.New("use --version alone")
+		}
+		version = true
+		return nil
+	})
 	var name string
 	selected, live := false, false
 	flags.BoolFunc("live-sg05lp3", "read local SG05LP3 using DEYE_LOGGER_IPV4 (no grid alerts)", func(value string) error {
@@ -55,6 +65,10 @@ func runWithService(args []string, serve func(context.Context, *daemon.Service) 
 	if flags.NArg() != 0 {
 		slog.Error("unexpected positional arguments")
 		return 2
+	}
+	if version {
+		fmt.Println("deye-monitord", buildinfo.String())
+		return 0
 	}
 	var service *daemon.Service
 	var err error

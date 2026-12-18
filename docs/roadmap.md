@@ -1,6 +1,6 @@
 # Deye Monitor roadmap
 
-**0.8.0 closed with limitations on 2026-12-18. Next: 0.9.0 — packaging and stabilization.** See the [live monitoring plan](plans/0.8.0-live-monitoring.md) and [hardware validation record](hardware-validation.md). Milestone completion is separate from publication; no release dates have been set.
+**[0.9.0 — per-user packaging and stabilization](plans/0.9.0-packaging-and-stabilization.md) completed on 2026-12-18.** The [changelog](../CHANGELOG.md) describes the unreleased build and migration from 0.8.0. See the [live monitoring plan](plans/0.8.0-live-monitoring.md) and [hardware validation record](hardware-validation.md). Milestone completion is separate from publication; no release dates have been set.
 
 ## Milestones
 
@@ -15,7 +15,7 @@
 | 0.6.0 | Complete | [Notifications and preferences](plans/0.6.0-notifications-and-preferences.md) | Each confirmed transition produces at most one enabled alert. Lost communication cannot trigger an outage alert. Display changes leave polling uninterrupted. |
 | 0.7.0 | Closed with limitations | [Hardware validation and reliability](hardware-validation.md) | Document bounded read-only observations, offline reliability checks and [planned reopening](hardware-validation.md#approved-planned-pause-2026-12-17). Unverified hardware behavior carries into 0.8.0. |
 | 0.8.0 | Closed with limitations | [Live monitoring](plans/0.8.0-live-monitoring.md) | Explicitly configured, daemon-only local reads supply verified measurements to both clients. Verify natural communication recovery and physical suspend/resume. Keep grid unknown and live grid alerts disabled until the relay is independently verified. |
-| 0.9.0 | Proposed | Packaging and stabilization | Test installation, upgrades, removal, resource use and translations before a release candidate. |
+| 0.9.0 | Complete | [Per-user packaging and stabilization](plans/0.9.0-packaging-and-stabilization.md) | Verify the user bundle, installation, upgrades, removal, resource use and translations before a release candidate. |
 | 1.0.0 | Planned | First stable release | Installation and upgrade steps are reproducible, supported hardware and limitations are documented, and the public interfaces and release checks are defined. |
 
 ## Dependencies and progress
@@ -40,4 +40,6 @@ The first hardware target is the Deye SUN-12K-SG05LP3-EU. The [version read](har
 
 **0.8.0 closure:** The [live daemon option](daemon.md#live-monitoring) exposes restricted measurements only. The [bounded live observation](hardware-validation.md#bounded-live-observation-2026-12-18) verified client parity, and the [physical recovery run](hardware-validation.md#post-wake-network-recovery-2026-12-18) verified cache reset and a successful first retry without a grid event. The recording client exercised GJS logic, not native Shell rendering. Relay semantics and recovery from a logger-side timeout remain unverified.
 
-Update a milestone when work starts, a dependency blocks it or its acceptance criteria are met. Link the relevant tests, change or release when marking work complete. Track release history separately in the changelog once releases begin.
+**0.9.0 closure:** The [per-user development bundle](user-bundle.md) passed [archive checks](plans/0.9.0-packaging-and-stabilization.md#phase-1--build-and-inspection-results) and [extracted runtime checks](plans/0.9.0-packaging-and-stabilization.md#phase-2--extracted-runtime-results). [Lifecycle checks](plans/0.9.0-packaging-and-stabilization.md#phase-3--per-user-lifecycle) passed in disposable directories. [Persistent source examples](user-bundle.md#persistent-user-service) passed offline unit and configuration checks. [Daemon measurements](plans/0.9.0-packaging-and-stabilization.md#phase-5a--packaged-daemon-resources) and [six isolated Shell sessions](plans/0.9.0-packaging-and-stabilization.md#phase-5b--isolated-desktop-review) completed. The [readiness assessment](plans/0.9.0-packaging-and-stabilization.md#phase-6--release-readiness) distinguishes offline verification from real installation and hardware evidence. No system-wide installation is planned.
+
+Update a milestone when work starts, a dependency blocks it or its acceptance criteria are met. Link the relevant tests, change or release when marking work complete. Track release history separately in the [changelog](../CHANGELOG.md).

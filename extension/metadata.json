@@ -1,6 +1,7 @@
 {
   "uuid": "deye-monitor@sdyachok.dev",
   "name": "Deye Monitor",
+  "version-name": "0.9.0-dev",
   "description": "Show inverter load, grid connection and battery readings from the local Deye Monitor service.",
   "shell-version": ["51"],
   "settings-schema": "org.gnome.shell.extensions.deye-monitor",

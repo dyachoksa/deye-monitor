@@ -8,10 +8,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"runtime/debug"
 	"strconv"
 	"strings"
 
+	"sdyachok.dev/deye-monitor/internal/buildinfo"
 	"sdyachok.dev/deye-monitor/internal/client"
 	"sdyachok.dev/deye-monitor/internal/protocol"
 )
@@ -22,7 +22,7 @@ const rootHelp = `Usage: deye-monitor [command]
   watch        Follow snapshots and service availability
   diagnostics  Show the service owner, publication and playback status
   sim          List scenarios or control shared simulation playback
-  version      Show the client version
+  version      Show the client build (also --version)
 
 Use deye-monitor <command> --help for options. Flags follow the command.`
 
@@ -68,6 +68,8 @@ func parse(args []string) (options, error) {
 	switch o.command {
 	case "-h", "--help":
 		return options{help: rootHelp}, nil
+	case "--version":
+		o.command = "version"
 	case "sim":
 		if len(args) == 0 {
 			return o, errors.New("missing sim command; see deye-monitor sim --help")
@@ -164,14 +166,7 @@ func (o options) run(ctx context.Context, out io.Writer) error {
 	}
 	switch o.command {
 	case "version":
-		version := "devel"
-		if info, ok := debug.ReadBuildInfo(); ok {
-			v := info.Main.Version
-			if v != "" && v != "(devel)" && !strings.Contains(v, "+dirty") && !strings.Contains(v, "-0.") && !strings.HasPrefix(v, "v0.0.0-") {
-				version = v
-			}
-		}
-		_, err := fmt.Fprintln(out, "deye-monitor", version)
+		_, err := fmt.Fprintln(out, "deye-monitor", buildinfo.String())
 		return err
 	case "watch":
 		return o.watch(ctx, out, client.Watch)

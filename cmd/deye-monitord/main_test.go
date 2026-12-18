@@ -20,6 +20,9 @@ func TestConfiguration(t *testing.T) {
 		{"--simulate", "reference", "extra"},
 		{"--interval", "0", "--simulate", "reference"},
 		{"--hardware"},
+		{"--version", "--simulate", "reference"},
+		{"--version", live},
+		{"--version", "extra"},
 		{"--simulate", "sg05lp3-plan"},
 		{"--simulate", "sg05lp3-replay"},
 		{"--profile", "sg05lp3"},
@@ -37,7 +40,7 @@ func TestConfiguration(t *testing.T) {
 	if run(nil) != 2 {
 		t.Fatal("environment selected a source")
 	}
-	if run([]string{"--help"}) != 0 || run([]string{"--simulate", "reference"}) != 1 {
+	if run([]string{"--version"}) != 0 || run([]string{"--help"}) != 0 || run([]string{"--simulate", "reference"}) != 1 {
 		t.Fatal("unexpected help or missing bus exit status")
 	}
 }
@@ -47,6 +50,7 @@ func TestLiveSelection(t *testing.T) {
 	const live = "--live-sg05lp3"
 	for _, args := range [][]string{
 		{live, live}, {live, "--paused=false"}, {"--interval=5s", live},
+		{live, "--version"}, {"--version=false", live},
 		{live, "--simulate", "reference"}, {"--simulate", "reference", live},
 	} {
 		if runWithService(args, func(context.Context, *daemon.Service) error { t.Fatal("unexpected service", args); return nil }) != 2 {

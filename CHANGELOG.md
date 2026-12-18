@@ -1,0 +1,22 @@
+# Changelog
+
+User-visible changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/). Project milestones are not published releases.
+
+## [Unreleased]
+
+### Added
+
+- A Linux x86-64 [per-user bundle](docs/user-bundle.md) with the CLI, daemon, optional GNOME Shell 51 extension, optional systemd user service, licenses and SHA-256 checksums. The installer requires Python 3.12+; running the binaries does not require Python or Go.
+- Separate [simulation and live service examples](docs/user-bundle.md#persistent-user-service). Neither is installed or enabled automatically. The logger address belongs in a private user file, not in the bundle.
+- `deye-monitord --version` and `deye-monitor --version` report the local build without starting monitoring. The packaged extension identifies the same version and revision.
+
+### Changed
+
+- `deye-monitor version` now includes the development target, platform and revision instead of a single version token. Scripts should use [CLI JSON schema 1](docs/cli-json.md) for telemetry. The [Monitor1 and Simulation1 interfaces](docs/dbus-api.md) are unchanged.
+- `make preview` now writes to `.build/preview/` instead of `.build/0.8.0-preview/`. `make bundle` writes the distribution archive and checksum to `.build/dist/`.
+
+### Migration from the 0.8.0 development layout
+
+Stop monitoring and review login startup before replacing files. [Back up manual copies](docs/user-bundle.md#upgrade-and-rollback) rather than overwriting them. Preserve private configuration and use only one source override. The extension UUID, settings schema and preferences are unchanged. Keep the exact verified bundle for removal or rollback.
+
+The [hardware limitations](docs/hardware-validation.md) still apply: live SG05LP3 monitoring is opt-in and read-only, grid state remains unknown and live grid alerts remain off. A lost logger connection is not a grid outage.

@@ -3,8 +3,8 @@
 set -eu
 export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent
 case ${1:-dark} in
-    dark|light|contrast|uk) ;;
-    *) echo 'Usage: bash tests/shell/review.sh [dark|light|contrast|uk]' >&2; exit 2 ;;
+    dark|light|contrast|uk|uk-dark|uk-light|uk-contrast) ;;
+    *) echo 'Usage: bash tests/shell/review.sh [dark|light|contrast|uk|uk-dark|uk-light|uk-contrast]' >&2; exit 2 ;;
 esac
 for file in .build/deye-monitor .build/deye-monitord extension/prefs.js extension/schemas/gschemas.compiled; do
     test -r "$file" || { echo "Missing review prerequisite: $file" >&2; exit 1; }
@@ -57,14 +57,18 @@ gsettings set org.gnome.desktop.interface enable-animations false
 # Keep the sandbox's no-GDM lock warning off the preferences window.
 gsettings set org.gnome.desktop.notifications show-banners false
 size=1280x720
-case $1 in
+if [[ $1 == uk || $1 == uk-* ]]; then
+    export LANG=uk_UA.UTF-8 LANGUAGE=uk
+    locale charmap | grep -F UTF-8
+fi
+appearance=${1#uk-}
+case $appearance in
     light) gsettings set org.gnome.desktop.interface color-scheme prefer-light
            gsettings set org.gnome.desktop.interface text-scaling-factor 1.4 ;;
     contrast) export ADW_DEBUG_HIGH_CONTRAST=1
               gsettings set org.gnome.desktop.a11y.interface high-contrast true
               gsettings set org.gnome.desktop.interface text-scaling-factor 1.25; size=1024x700 ;;
-    uk) export LANG=uk_UA.UTF-8 LANGUAGE=uk
-        locale charmap | grep -F UTF-8 ;;
+
     dark) gsettings set org.gnome.desktop.interface color-scheme prefer-dark ;;
 esac
 gnome-shell --wayland --no-x11 --headless --virtual-monitor "$size" &
@@ -96,7 +100,7 @@ for socket in "${sockets[@]}"; do
 done
 : "${WAYLAND_DISPLAY:?Missing isolated Shell Wayland socket}"
 for phase in edit reset; do
-    GDK_BACKEND=wayland timeout -k 1 15 gjs -m /preferences.js "$uuid" "$phase" "$1"
+    GDK_BACKEND=wayland timeout -k 1 15 gjs -m /preferences.js "$uuid" "$phase" "$appearance"
 done
 gsettings set org.gnome.desktop.notifications show-banners true
 "${settings[@]}" set "$schema" notifications true

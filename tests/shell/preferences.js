@@ -119,6 +119,16 @@ if (phase === 'edit') {
     check('muted choices retained', {...edited, notifications: false});
     rows.notifications.active = true;
     check('edited', edited);
+    // Shell paint cycles alone can still capture the previous Wayland buffer.
+    await new Promise(resolve => {
+        let frames = 0;
+        window.add_tick_callback(() => {
+            if (++frames < 2)
+                return GLib.SOURCE_CONTINUE;
+            resolve();
+            return GLib.SOURCE_REMOVE;
+        });
+    });
     await probe('prefs-edited');
 } else {
     check('reopened', edited);

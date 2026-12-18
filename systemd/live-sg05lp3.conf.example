@@ -1,0 +1,6 @@
+[Service]
+ExecStart=
+ExecStart=%h/.local/bin/deye-monitord --live-sg05lp3
+# An absent file must leave an empty address, not inherit the manager's value.
+Environment=DEYE_LOGGER_IPV4=
+EnvironmentFile=-%E/deye-monitor/logger.env
