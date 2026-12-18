@@ -5,6 +5,51 @@ import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {LoggerPreference, validLogger} from './logger.js';
+
+function loggerRow(section, _) {
+    const row = new Adw.EntryRow({title: _('Logger IPv4 address'), input_purpose: Gtk.InputPurpose.NUMBER});
+    const save = new Gtk.Button({label: _('Save'), valign: Gtk.Align.CENTER, sensitive: false});
+    row.add_suffix(save);
+    section.add(row);
+    let preference;
+    try {
+        preference = new LoggerPreference();
+        row.text = preference.value;
+    } catch {
+        row.sensitive = false;
+        section.description = _('Cannot read logger.ipv4. Check the file and its permissions.');
+        return row;
+    }
+    const hint = section.description;
+    row.connect('changed', () => {
+        const invalid = row.text !== '' && !validLogger(row.text);
+        save.sensitive = !invalid && row.text !== preference.value;
+        if (invalid) {
+            row.add_css_class('error');
+            section.description = _('Enter a private IPv4 address without a port.');
+        } else {
+            row.remove_css_class('error');
+            section.description = hint;
+        }
+    });
+    function apply() {
+        if (!save.sensitive)
+            return;
+        try {
+            preference.save(row.text);
+            save.sensitive = false;
+            section.description = row.text ? _('Saved for the next live start.') :
+                _('Cleared. The next live start will use the environment variable.');
+        } catch {
+            section.description = _('Could not save. Check permissions and reopen Preferences.');
+        }
+    }
+    row.connect('entry-activated', apply);
+    save.connect('clicked', apply);
+    return row;
+}
+
 export default class Preferences extends ExtensionPreferences {
     async fillPreferencesWindow(window) {
         const _ = this.gettext.bind(this);
@@ -26,6 +71,9 @@ export default class Preferences extends ExtensionPreferences {
                 parent.bind_property('active', row, 'sensitive', GObject.BindingFlags.SYNC_CREATE);
             return row;
         }
+        window._logger = loggerRow(group(_('Live Monitoring'),
+            _('Used at the next live start. Leave blank to use DEYE_LOGGER_IPV4.')), _);
+
         const panel = group(_('Top Bar'), _('Show battery charge to use arrows and the low battery indicator.'));
         const battery = add(panel, 'show-battery', new Adw.SwitchRow({title: _('Show battery charge')}));
         add(panel, 'show-direction', new Adw.SwitchRow({title: _('Show charging and discharging arrows')}), battery);

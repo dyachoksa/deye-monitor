@@ -34,7 +34,7 @@ preview: extension-resources ## Build a local preview and GNOME Shell bundle wit
 	mkdir -p $(PREVIEW_DIR)
 	$(GO) build -trimpath -o $(PREVIEW_DIR)/ ./cmd/...
 	gnome-extensions pack --force --out-dir=$(PREVIEW_DIR) \
-		--extra-source=controller.js --extra-source=monitor.js \
+		--extra-source=controller.js --extra-source=monitor.js --extra-source=logger.js \
 		--extra-source=presentation.js --extra-source=snapshot.js \
 		--extra-source=icons --podir=po extension
 

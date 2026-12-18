@@ -7,6 +7,7 @@ User-visible changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1
 ### Added
 
 - A Linux x86-64 [per-user bundle](docs/user-bundle.md) with the CLI, daemon, optional GNOME Shell 51 extension, optional systemd user service, licenses and SHA-256 checksums. The installer requires Python 3.12+; running the binaries does not require Python or Go.
+- Set the logger address in [GNOME Preferences](docs/gnome-shell-extension.md#preferences-and-notifications) without starting the daemon. A saved address takes priority on the next live start. Existing `DEYE_LOGGER_IPV4` setups still work when no preference is saved.
 - Separate [simulation and live service examples](docs/user-bundle.md#persistent-user-service). Neither is installed or enabled automatically. The logger address belongs in a private user file, not in the bundle.
 - `deye-monitord --version` and `deye-monitor --version` report the local build without starting monitoring. The packaged extension identifies the same version and revision.
 

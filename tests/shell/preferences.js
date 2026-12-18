@@ -60,6 +60,11 @@ await prefs.fillPreferencesWindow(window);
 if (!window.get_visible_page() || !(window._reset instanceof Gtk.Button))
     throw new Error('Expected preferences page and window._reset Gtk.Button');
 const rows = window._rows;
+const logger = window._logger;
+const addressFile = Gio.File.new_for_path(`${GLib.get_user_config_dir()}/deye-monitor/logger.ipv4`);
+const testAddress = '172.16.0.1';
+if (!(logger instanceof Adw.EntryRow) || !logger.sensitive)
+    throw new Error('Missing logger preference');
 if (appearance === 'contrast')
     window.set_default_size(420, 560);
 window.present();
@@ -109,6 +114,16 @@ if (!window.is_active)
 if (phase === 'edit') {
     check('defaults', defaults);
     await probe('prefs-defaults');
+    if (logger.text || addressFile.query_exists(null))
+        throw new Error('Unexpected initial logger preference');
+    logger.text = '192.0.2.1';
+    logger.emit('entry-activated');
+    if (!logger.has_css_class('error') || addressFile.query_exists(null))
+        throw new Error('Invalid logger address accepted');
+    logger.text = testAddress;
+    logger.emit('entry-activated');
+    if (logger.has_css_class('error') || !addressFile.query_exists(null))
+        throw new Error('Logger preference not saved');
     rows['show-direction'].active = false;
     rows['low-battery-threshold'].value = 65;
     rows['show-battery'].active = false;
@@ -132,6 +147,8 @@ if (phase === 'edit') {
     await probe('prefs-edited');
 } else {
     check('reopened', edited);
+    if (logger.text !== testAddress)
+        throw new Error('Logger preference did not persist');
     if (!window._reset.grab_focus())
         throw new Error('Cannot focus preferences reset button');
     await delay(300);
@@ -140,6 +157,12 @@ if (phase === 'edit') {
     await delay(300);
     check('reset', defaults, true);
     await probe('prefs-reset');
+    if (!addressFile.query_exists(null))
+        throw new Error('Display reset removed logger preference');
+    logger.text = '';
+    logger.emit('entry-activated');
+    if (addressFile.query_exists(null))
+        throw new Error('Logger preference not cleared');
 }
 Gio.Settings.sync();
 window.destroy();

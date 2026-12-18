@@ -171,7 +171,7 @@ class LifecycleTest(BundleCase):
         (self.ext / 'po').mkdir()
         shutil.copyfile(bundle.ROOT / 'extension/po/uk.po', self.ext / 'po/uk.po')
         self.preference('set', '27')
-        private = [self.config / 'deye-monitor/private.env',
+        private = [self.config / 'deye-monitor/logger.env', self.config / 'deye-monitor/logger.ipv4',
                    self.unit.parent / (self.unit.name + '.d/simulation.conf'),
                    self.cli.parent / 'unrelated']
         for path in private:
@@ -297,6 +297,20 @@ class BundleRuntimeTest(BundleCase):
                 self.assertIn(error, result.stderr)
                 self.assertNotIn(invalid, result.stdout + result.stderr)
                 self.assertFalse(select.select([probe], [], [], 0)[0], 'invalid config dialed bus')
+
+            directory = self.tmp / 'config/deye-monitor'
+            directory.mkdir(mode=0o700, parents=True)
+            saved = directory / 'logger.ipv4'
+            saved.write_text(invalid + '\n')
+            saved.chmod(0o600)
+            env.update(XDG_CONFIG_HOME=str(directory.parent), DEYE_LOGGER_IPV4='10.0.0.1')
+            result = subprocess.run([root / 'bin/deye-monitord', *live], cwd=root, timeout=5,
+                                    env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn('saved logger address', result.stderr)
+            for address in (invalid, env['DEYE_LOGGER_IPV4']):
+                self.assertNotIn(address, result.stdout + result.stderr)
+            self.assertFalse(select.select([probe], [], [], 0)[0], 'invalid preference dialed bus')
 
     def test_packaged_reference(self):
         root = self.unpack()

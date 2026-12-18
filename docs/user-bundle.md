@@ -96,20 +96,24 @@ This explicitly selects `--simulate reference` and unsets the logger variable. E
 
 **Only with fresh authorization for the intended monitoring period.** Starting the service initiates local reads and it can retry after failures or resume. Do not enable login startup for a bounded trial. No endpoint or credentials are included. Live grid state stays unknown and grid alerts stay off pending relay verification. Lost telemetry is not a power outage.
 
-Create the private file once. If it already exists, inspect and reuse it privately instead of overwriting it. Require a user-owned `0700` directory and regular `0600` file, neither symlinked. These are setup requirements, not daemon-enforced permission checks.
+**Preferred: GNOME Extensions → Deye Monitor → Preferences → Live Monitoring.** Enter the logger’s private IPv4 address without a port and choose **Save**. No daemon is needed. The address is visible in Preferences, so redact it in screenshots. Saving does not select live mode, test connectivity or change a running daemon. The next explicit live start reads `$XDG_CONFIG_HOME/deye-monitor/logger.ipv4` (default `~/.config/deye-monitor/logger.ipv4`). This user-owned `0600` file contains only the address. Keep the directory private. An invalid or unsafe saved file blocks live startup; repair its permissions or move it aside while stopped.
+
+**Alternative: environment variable.** Clear the Preferences field and save first if switching back. Only when `logger.ipv4` is absent does the daemon use `DEYE_LOGGER_IPV4`. Review any previous fallback before clearing. The following `logger.env` setup is optional and unnecessary with a saved address. Create the private file once. If it already exists, inspect and reuse it privately instead of overwriting it. Require a user-owned `0700` directory and regular `0600` file, neither symlinked. These are setup requirements for systemd, not daemon-enforced permission checks on `logger.env`.
 
 ```sh
-mkdir -m 700 "$config/deye-monitor"
+mkdir -p -m 700 "$config/deye-monitor"
 (set -C; umask 077; printf 'DEYE_LOGGER_IPV4=\n' > "$config/deye-monitor/logger.env")
 ```
 
-In a private editor, fill in the value after `=` with one authorized RFC 1918 IPv4 literal, no hostname, port or `export`. Keep it out of commands, shared logs and the repository. Do not source the file into your shell. Then select the live example **instead of** simulation:
+In a private editor, fill in the value after `=` with one authorized RFC 1918 IPv4 literal, no hostname, port or `export`. Keep it out of commands, shared logs and the repository. Do not source the file into your shell.
+
+**For either method**, select the live example **instead of** simulation:
 
 ```sh
 (set -C; umask 077; cat examples/live-sg05lp3.conf.example > "$dropins/source.conf")
 ```
 
-The drop-in clears an inherited address before loading `%E/deye-monitor/logger.env`. The leading `-` lets systemd continue if the file is missing so the daemon rejects the empty address with exit 2 rather than retrying a failed launch. An empty or invalid value also fails before bus access. There is no fallback to simulation.
+The drop-in clears an inherited address before loading `%E/deye-monitor/logger.env`. The leading `-` lets systemd continue without `logger.env` when using Preferences. Without a saved address, a missing, empty or invalid fallback fails with exit 2 before bus access. There is no fallback to simulation.
 
 ### Verify, start and switch
 
@@ -129,4 +133,4 @@ systemctl --user status deye-monitord.service
 
 Readiness means D-Bus ownership, not fresh measurements. Expect `SIM:reference` or `LIVE:SG05LP3` as selected. On failure inspect `journalctl --user -u deye-monitord.service -n 50` privately. Exit 2 can also mean another daemon owns the name. Stop the other instance or fix the configuration; do not start repeated copies.
 
-To switch modes or update the address, stop the service first. Back up the previous `source.conf` outside the drop-in directory, select just one example, then repeat verification, reload and start. A reload alone does not change a running daemon. To return to an unconfigured state, stop and disable the unit, move the source override out and reload without starting. Keep the private file secure or remove it separately when no longer needed.
+To switch modes or update the address, stop the service first. For an address-only change, save the new value and start again when authorized; no drop-in change is needed. For a mode change, back up the previous `source.conf` outside the drop-in directory, select just one example, then repeat verification, reload and start. A reload alone does not change a running daemon. To return to an unconfigured state, stop and disable the unit, move the source override out and reload without starting. Keep the private file secure or remove it separately when no longer needed.

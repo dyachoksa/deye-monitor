@@ -3,6 +3,7 @@ import GLib from 'gi://GLib';
 
 import {Controller, notification} from '../../extension/controller.js';
 import {Monitor} from '../../extension/monitor.js';
+import {validLogger} from '../../extension/logger.js';
 import {Presenter} from '../../extension/presentation.js';
 import {Stream} from '../../extension/snapshot.js';
 
@@ -19,6 +20,12 @@ function rejects(fn) {
     }
     throw new Error('Expected rejection');
 }
+
+for (const ip of ['10.0.0.1', '172.16.0.1', '172.31.255.254', '192.168.0.1'])
+    equal(validLogger(ip), true);
+for (const ip of ['', '127.0.0.1', '169.254.0.1', '172.32.0.1', '192.0.2.1', '10.0.0.1:502',
+    '10.0.0.1\n', '10.01.0.1', 'logger.local', '::ffff:10.0.0.1', 'fd00::1'])
+    equal(validLogger(ip), false);
 
 const metadata = JSON.parse(new TextDecoder().decode(GLib.file_get_contents('extension/metadata.json')[1]));
 equal(metadata.uuid, 'deye-monitor@sdyachok.dev');

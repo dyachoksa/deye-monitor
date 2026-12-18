@@ -41,7 +41,7 @@ The daemon owns one player including its processor and virtual clock. The initia
 
 The [Modbus TCP adapter](modbus-tcp-adapter.md) has no production profile. Private-bus tests select `NewPolling` instead of playback and supply a test-only decoder. After ownership, a single loop calls the same `Processor.Poll` with wall-clock observations, or `Age` during backoff. The [paced strategy](modbus-tcp-adapter.md#alternating-acquisition-plans) reads relay and phases first, alternating load and battery with grid exchange. A failed required prefix loses the cycle; complete early fields survive later failure without refreshing other readings. No Simulation1 is exported. Neither client opens a logger connection.
 
-For live monitoring, the service owns the logger address, port, Modbus unit identifier, inverter profile, source selection and polling interval. The extension stores presentation and notification preferences in GSettings and exposes them through a Libadwaita preferences window. Changing the display leaves acquisition uninterrupted.
+For live monitoring, the service owns address resolution, port, Modbus unit identifier, inverter profile, source selection and polling interval. The separate Preferences process can save a private per-user IPv4 preference. Only explicit live startup reads it, with `DEYE_LOGGER_IPV4` as a fallback when absent. The panel and CLI never need the address and it is not published over D-Bus. The extension stores presentation and notification preferences in GSettings and exposes them through a Libadwaita preferences window. Changing the display leaves acquisition uninterrupted.
 
 ## Reading the top bar
 

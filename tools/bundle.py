@@ -25,7 +25,7 @@ CATALOG = 'locale/uk/LC_MESSAGES/deye-monitor.mo'
 ICONS = ('charging', 'discharging', 'grid-connected', 'grid-unavailable', 'grid-unknown',
          'grid-waiting', 'initializing', 'load', 'logger-offline', 'low', 'phase-loss',
          'relay-open', 'service-unavailable')
-EXTENSION = {'metadata.json', 'extension.js', 'prefs.js', 'controller.js', 'monitor.js',
+EXTENSION = {'metadata.json', 'extension.js', 'prefs.js', 'controller.js', 'monitor.js', 'logger.js',
              'presentation.js', 'snapshot.js', 'stylesheet.css', SCHEMA, CATALOG,
              *(f'icons/deye-{name}-symbolic.svg' for name in ICONS)}
 EXAMPLES = ('simulation.conf.example', 'live-sg05lp3.conf.example')

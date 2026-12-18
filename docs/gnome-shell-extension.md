@@ -51,7 +51,11 @@ English is the source language. Ukrainian sessions use the bundled [catalog](../
 
 ## Preferences and notifications
 
-Use the preferences button for Deye Monitor in GNOME Extensions. The native [Libadwaita window](../extension/prefs.js) works without a daemon. Tab through the controls, use Space to toggle or reset and the arrow keys to adjust the percentage. Changes apply immediately. **Reset to Defaults** clears just these extension overrides. The [local schema](../extension/schemas/org.gnome.shell.extensions.deye-monitor.gschema.xml) keeps its ID, path and integer threshold; existing values survive an upgrade. Recompile and deploy the whole extension including the new schema and catalog, then start a fresh Shell session. No data migration or daemon restart is needed.
+Use the preferences button for Deye Monitor in GNOME Extensions. The native [Libadwaita window](../extension/prefs.js) works without a daemon.
+
+**Live Monitoring → Logger IPv4 address** accepts a private IPv4 literal without a port. Choose **Save** or press Enter. This writes a private [daemon preference](daemon.md#live-monitoring), not a GSettings key. It takes precedence over `DEYE_LOGGER_IPV4` at the next explicit live start. Clear the field and save to return to the environment fallback. The address is visible in the editor; keep screenshots private. Saving does not start, stop or redirect a running daemon, select a source or contact the logger.
+
+Tab through the controls, use Space to toggle or reset and the arrow keys to adjust the percentage. Display and notification changes apply immediately. **Reset to Defaults** clears just these extension overrides, not the logger address. The [local schema](../extension/schemas/org.gnome.shell.extensions.deye-monitor.gschema.xml) keeps its ID, path and integer threshold; existing values survive an upgrade. Recompile and deploy the whole extension including the new schema and catalog, then start a fresh Shell session. No data migration or daemon restart is needed.
 
 | Key | Default | Effect |
 | --- | --- | --- |

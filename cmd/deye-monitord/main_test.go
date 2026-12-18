@@ -9,6 +9,7 @@ import (
 )
 
 func TestConfiguration(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "")
 	const live = "--live-sg05lp3"
 	t.Setenv("DEYE_LOGGER_IPV4", "")
@@ -46,6 +47,7 @@ func TestConfiguration(t *testing.T) {
 }
 
 func TestLiveSelection(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("DEYE_LOGGER_IPV4", "10.0.0.1")
 	const live = "--live-sg05lp3"
 	for _, args := range [][]string{

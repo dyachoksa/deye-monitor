@@ -14,7 +14,7 @@ import (
 
 	"sdyachok.dev/deye-monitor/internal/buildinfo"
 	"sdyachok.dev/deye-monitor/internal/daemon"
-	"sdyachok.dev/deye-monitor/internal/modbus"
+
 	"sdyachok.dev/deye-monitor/internal/session"
 	"sdyachok.dev/deye-monitor/internal/telemetry"
 )
@@ -37,7 +37,7 @@ func runWithService(args []string, serve func(context.Context, *daemon.Service) 
 	})
 	var name string
 	selected, live := false, false
-	flags.BoolFunc("live-sg05lp3", "read local SG05LP3 using DEYE_LOGGER_IPV4 (no grid alerts)", func(value string) error {
+	flags.BoolFunc("live-sg05lp3", "read local SG05LP3 using Preferences or DEYE_LOGGER_IPV4 (no grid alerts)", func(value string) error {
 		if selected || value != "true" {
 			return errors.New("select one source without a flag value")
 		}
@@ -81,9 +81,9 @@ func runWithService(args []string, serve func(context.Context, *daemon.Service) 
 			slog.Error("--paused and --interval require simulation")
 			return 2
 		}
-		source, configErr := modbus.NewLiveSG05LP3(os.Getenv("DEYE_LOGGER_IPV4"))
+		source, configErr := liveSource()
 		if configErr != nil {
-			slog.Error("invalid DEYE_LOGGER_IPV4", "error", configErr)
+			slog.Error("invalid live configuration", "error", configErr)
 			return 2
 		}
 		service, err = daemon.NewPacedPolling(source)

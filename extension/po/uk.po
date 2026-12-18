@@ -204,6 +204,33 @@ msgstr "Поріг заряду акумулятора у відсотках д�
 msgid "Deye Monitor, {source}, {status}, {grid}, load {load}"
 msgstr "Deye Monitor, {source}, {status}, {grid}, навантаження {load}"
 
+msgid "Live Monitoring"
+msgstr "Моніторинг у реальному часі"
+
+msgid "Logger IPv4 address"
+msgstr "IPv4-адреса логера"
+
+msgid "Save"
+msgstr "Зберегти"
+
+msgid "Used at the next live start. Leave blank to use DEYE_LOGGER_IPV4."
+msgstr "Адреса діятиме з наступного запуску моніторингу. Залиште поле порожнім, щоб використовувати DEYE_LOGGER_IPV4."
+
+msgid "Enter a private IPv4 address without a port."
+msgstr "Введіть приватну IPv4-адресу без порту."
+
+msgid "Saved for the next live start."
+msgstr "Збережено для наступного запуску моніторингу."
+
+msgid "Cleared. The next live start will use the environment variable."
+msgstr "Адресу видалено. Під час наступного запуску моніторингу буде використано змінну середовища."
+
+msgid "Cannot read logger.ipv4. Check the file and its permissions."
+msgstr "Не вдалося прочитати logger.ipv4. Перевірте файл і права доступу."
+
+msgid "Could not save. Check permissions and reopen Preferences."
+msgstr "Не вдалося зберегти. Перевірте права доступу та знову відкрийте налаштування."
+
 msgid "Top Bar"
 msgstr "Верхня панель"
 
