@@ -100,6 +100,9 @@ func newPolling(source telemetry.Source, policy telemetry.Policy, schedule pollS
 	if resetter, ok := source.(interface{ ResetAcquisition() }); ok {
 		s.polling.resetSource = resetter.ResetAcquisition
 	}
+	if recorder, ok := source.(interface{ CommitAcquisition() }); ok {
+		s.polling.commitSource = recorder.CommitAcquisition
+	}
 	s.record(telemetry.Snapshot{Source: source.ID(), Grid: telemetry.Unknown})
 	s.store()
 	return s, nil

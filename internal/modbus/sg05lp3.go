@@ -16,9 +16,26 @@ type sg05lp3Payload struct {
 	at   time.Time
 }
 
-func (c sg05lp3Cycle) measurements() telemetry.Measurements {
+// V105.1 register 552: bit 2 is the candidate grid relay. GEN (bit 3)
+// and dry contacts (bits 7 and 8) do not indicate grid connection.
+func gridRelay(flags sg05lp3Payload) telemetry.Reading[bool] {
+	const knownFlags = 0x001f | 1<<7 | 1<<8
+	if len(flags.data) == 2 {
+		word := binary.BigEndian.Uint16(flags.data)
+		if word&^knownFlags == 0 {
+			return telemetry.Sample(word&(1<<2) != 0, flags.at)
+		}
+	}
+	// A rejected reply supersedes cached evidence, unlike a missed read.
+	return telemetry.Reading[bool]{At: flags.at, Quality: telemetry.Invalid}
+}
+
+func (c sg05lp3Cycle) decode() telemetry.Measurements {
 	var m telemetry.Measurements
 	word := binary.BigEndian.Uint16
+	if flags, ok := c[552]; ok {
+		m.RelayClosed = gridRelay(flags)
+	}
 	if phases := c[598]; len(phases.data) == 6 {
 		for i := range m.GridV {
 			m.GridV[i] = telemetry.Sample(float64(word(phases.data[2*i:]))/10, phases.at)
@@ -73,7 +90,7 @@ func (g sg05lp3Exchange) gridImport() telemetry.Reading[float64] {
 func (c sg05lp3Cycle) capture(offset, count uint16) block {
 	return block{offset, count, func(m *telemetry.Measurements, data []byte, at time.Time) {
 		c[offset] = sg05lp3Payload{data, at}
-		*m = c.measurements()
+		*m = c.decode()
 	}}
 }
 

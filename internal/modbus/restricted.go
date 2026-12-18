@@ -11,11 +11,21 @@ import (
 // Always preserve its identity, including SIM.
 type restrictedSG05LP3 struct {
 	candidate telemetry.Source
+	trace     *relayTrace
 }
 
 func (s restrictedSG05LP3) ID() string { return s.candidate.ID() }
 
+func (s restrictedSG05LP3) CommitAcquisition() {
+	if s.trace != nil {
+		s.trace.commit()
+	}
+}
+
 func (s restrictedSG05LP3) ResetAcquisition() {
+	if s.trace != nil {
+		s.trace.reset("clock_gap")
+	}
 	if source, ok := s.candidate.(interface{ ResetAcquisition() }); ok {
 		source.ResetAcquisition()
 	}
@@ -23,11 +33,15 @@ func (s restrictedSG05LP3) ResetAcquisition() {
 
 func (s restrictedSG05LP3) Read(ctx context.Context) (telemetry.Measurements, error) {
 	m, err := s.candidate.Read(ctx)
+	if s.trace != nil {
+		s.trace.stage(m, err)
+	}
 	if err != nil {
 		return telemetry.Measurements{}, err
 	}
 	// Start empty: new fields must never become visible just because a decoder
-	// learned to populate them. No relay means unknown grid, not an open relay.
+	// learned to populate them. Withhold RelayClosed until register 552 bit 2
+	// is verified on this firmware. Absence means unknown, not an open relay.
 	out := telemetry.Measurements{
 		LoadW:               m.LoadW,
 		PhaseLoadW:          m.PhaseLoadW,

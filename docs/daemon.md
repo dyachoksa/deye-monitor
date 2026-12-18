@@ -52,6 +52,12 @@ After D-Bus ownership the daemon starts the [fixed alternating plans](modbus-tcp
 
 Failure before the two required replies means communication lost, not an outage. The service ages fields every slot and retries after 20, 40 then at most 80 seconds between starts. Later failures preserve complete fields only. Success restores cadence. A detected [sleep or clock discontinuity](hardware-validation.md#resume-behavior) clears cached measurements and pending exchange; an interrupted cycle is discarded. The next scheduled read is one core, never a burst. Detection is at polling boundaries, not an immediate wake callback.
 
+### Passive relay recording
+
+`--live-sg05lp3 --record-relays /absolute/path/to/new.jsonl` opts into the [foreground comparison procedure](user-bundle.md#passive-relay-comparison-optional-foreground-only). This is still continuous live monitoring, not a time-limited test. The path must be new, in an existing private directory. The daemon creates a `0600` file exclusively at startup; a failed startup can leave an empty file. Omit the flag for normal use. Simulation cannot record relay flags.
+
+The adapter uses only 552 and 598–600 from the current poll, even if a later request fails. It stages the pair until the polling loop checks for clock discontinuities. Only the first pair and changes in bits 2 or 3 are recorded; voltage changes alone do not produce records. Repeated identical gap markers are suppressed. Failed prefix reads, rejected flags and clock resets invalidate the comparison baseline. A detected sleep-spanning sample is discarded. Receipt times are not physical switching times; short transitions between polls can go unseen. The recording never enters D-Bus or grid evaluation.
+
 ## Lifecycle and scheduling
 
 The command validates configuration, creates an empty baseline, exports interfaces on a dedicated session connection, then requests the name without queuing. A second daemon exits without polling. The unique bus owner scopes the service sequence. A new owner starts at 1, not at the last number from the previous process. Initial state is **readable**, not an extra startup signal. Autoplay schedules the first frame immediately; use `--paused` to reliably inspect the empty state.

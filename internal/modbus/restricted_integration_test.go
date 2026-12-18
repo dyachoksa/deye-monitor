@@ -3,6 +3,7 @@
 package modbus
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net"
@@ -43,7 +44,8 @@ func TestRestrictedSG05LP3Clients(t *testing.T) {
 	exchange[1].reply = "00020000000901030608a2089c0898"
 	exchange[3].reply = "000400000005010302011b"
 	var calls atomic.Int32
-	fixture := offlineLive(t, func(ctx context.Context, network, address string) (net.Conn, error) {
+	var trace bytes.Buffer
+	fixture := offlineRecording(t, func(ctx context.Context, network, address string) (net.Conn, error) {
 		var steps []exchangeStep
 		switch calls.Add(1) {
 		case 1:
@@ -54,7 +56,7 @@ func TestRestrictedSG05LP3Clients(t *testing.T) {
 			return nil, errors.New("unexpected acquisition")
 		}
 		return pipeDial(t, steps, false)(ctx, network, address)
-	})
+	}, &trace)
 	svc, err := daemon.NewPacedPolling(fixture)
 	integrationOK(t, err)
 	stop := servePolling(t, b, svc)
@@ -113,6 +115,9 @@ func TestRestrictedSG05LP3Clients(t *testing.T) {
 	}
 	stop()
 	absent()
+	if bytes.Count(trace.Bytes(), []byte("\n")) != 1 || !bytes.Contains(trace.Bytes(), []byte(`"event":"baseline"`)) {
+		t.Fatal(trace.String())
+	}
 	if calls.Load() != 2 {
 		t.Fatal("unexpected acquisition count", calls.Load())
 	}

@@ -3,6 +3,7 @@ package modbus
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"net/netip"
 	"time"
@@ -16,11 +17,11 @@ func privateLogger(ip netip.Addr) bool {
 
 // NewLiveSG05LP3 validates configuration only. Read is called by the
 // paced daemon after it has acquired the session bus name.
-func NewLiveSG05LP3(address string) (telemetry.Source, error) {
-	return newLiveSG05LP3(address, new(net.Dialer).DialContext)
+func NewLiveSG05LP3(address string, record io.Writer) (telemetry.Source, error) {
+	return newLiveSG05LP3(address, new(net.Dialer).DialContext, record)
 }
 
-func newLiveSG05LP3(address string, dial dialFunc) (telemetry.Source, error) {
+func newLiveSG05LP3(address string, dial dialFunc, record io.Writer) (telemetry.Source, error) {
 	ip, err := netip.ParseAddr(address)
 	if err != nil || !privateLogger(ip) {
 		return nil, errors.New("expected a numeric RFC 1918 IPv4 address without a port")
@@ -29,7 +30,13 @@ func newLiveSG05LP3(address string, dial dialFunc) (telemetry.Source, error) {
 		transport: transport{live: true, address: netip.AddrPortFrom(ip, 502).String(), unit: 1, now: time.Now},
 		core:      sg05lp3Core, exchange: sg05lp3Grid,
 	}, dial: dial}
-	return restrictedSG05LP3{candidate: s}, nil
+	source := restrictedSG05LP3{candidate: s}
+	if record != nil {
+		trace := newRelayTrace(record)
+		s.core, s.exchange = trace.observe(s.core), trace.observe(s.exchange)
+		source.trace = trace
+	}
+	return source, nil
 }
 
 type liveSG05LP3 struct {

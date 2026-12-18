@@ -153,8 +153,11 @@ func checkInterruptedRead(t *testing.T, mode string, newService pollingFactory) 
 
 type scheduledFixture struct {
 	fixture
-	resets int
+	resets  int
+	commits int
 }
+
+func (s *scheduledFixture) CommitAcquisition() { s.commits++ }
 
 func (s *scheduledFixture) ResetAcquisition() { s.resets++ }
 
@@ -174,7 +177,7 @@ func TestShortSleepResetsAcquisition(t *testing.T) {
 			now.wall = now.wall.Add(offset)
 			return now
 		}
-		if f := s.polling.next(t.Context()); f.Health != telemetry.Lost || src.resets != 1 {
+		if f := s.polling.next(t.Context()); f.Health != telemetry.Lost || src.resets != 1 || src.commits != 0 {
 			t.Fatal(f, src.resets)
 		}
 		time.Sleep(10 * time.Second)
@@ -185,8 +188,8 @@ func TestShortSleepResetsAcquisition(t *testing.T) {
 			}
 			return telemetry.Measurements{}, nil
 		}
-		if f := s.polling.next(t.Context()); f.Health != telemetry.Online || f.Grid != telemetry.Unknown || f.Change.To != "" {
-			t.Fatal(f)
+		if f := s.polling.next(t.Context()); f.Health != telemetry.Online || f.Grid != telemetry.Unknown || f.Change.To != "" || src.commits != 1 {
+			t.Fatal(f, src.commits)
 		}
 	})
 }

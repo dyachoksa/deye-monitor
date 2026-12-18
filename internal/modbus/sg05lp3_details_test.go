@@ -45,7 +45,8 @@ func TestSG05LP3Details(t *testing.T) {
 			return telemetry.Sample(v, start.Add(sec*time.Second))
 		}
 		want := telemetry.Measurements{
-			GridHz: sample(49.99, 1), LoadW: sample(650, 2),
+			RelayClosed: telemetry.Sample(true, start),
+			GridHz:      sample(49.99, 1), LoadW: sample(650, 2),
 			PhaseLoadW: [3]telemetry.Reading[float64]{sample(100, 2), sample(200, 2), sample(350, 2)},
 			BatteryV:   sample(51.2, 4), BatteryPercent: sample(92, 4), BatteryA: sample(-10, 5),
 			ChargeW: sample(512, 5), DischargeW: sample(0, 5),
@@ -73,7 +74,8 @@ func TestSG05LP3DetailObservation(t *testing.T) {
 		return telemetry.Sample(v, start.Add(ms*time.Millisecond))
 	}
 	if m != (telemetry.Measurements{
-		GridHz: want(49.95, 1126), LoadW: want(332, 2200),
+		RelayClosed: telemetry.Sample(true, start.Add(58*time.Millisecond)),
+		GridHz:      want(49.95, 1126), LoadW: want(332, 2200),
 		PhaseLoadW: [3]telemetry.Reading[float64]{want(258, 2200), want(77, 2200), want(0, 2200)},
 		BatteryV:   want(53.53, 4342), BatteryPercent: want(100, 4342), BatteryA: want(2.13, 5419),
 		ChargeW: want(0, 5419), DischargeW: want(113, 5419),

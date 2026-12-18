@@ -36,12 +36,13 @@ func (s pollSchedule) wait(elapsed time.Duration) time.Duration {
 
 // poller is the wall-clock path for context-aware sources. Keep aging at every slot.
 type poller struct {
-	resetSource func()
-	schedule    pollSchedule
-	processor   *telemetry.Processor
-	clock       func() clockSample
-	last        clockSample
-	skip, delay int
+	resetSource  func()
+	commitSource func()
+	schedule     pollSchedule
+	processor    *telemetry.Processor
+	clock        func() clockSample
+	last         clockSample
+	skip, delay  int
 }
 
 func (p *poller) reset() {
@@ -71,6 +72,10 @@ func (p *poller) next(ctx context.Context) telemetry.Snapshot {
 		// publish it or use it to confirm the next observation.
 		p.reset()
 		return telemetry.Snapshot{Source: frame.Source, At: p.last.wall, Health: telemetry.Lost, Grid: telemetry.Unknown}
+	}
+	// Never record a sample from a cycle discarded across sleep or cancellation.
+	if p.commitSource != nil && ctx.Err() == nil {
+		p.commitSource()
 	}
 	if err != nil {
 		p.delay = min(8, max(2, 2*p.delay))

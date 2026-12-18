@@ -25,14 +25,14 @@ func TestLoggerPreference(t *testing.T) {
 	}
 	// Construct only; no service, bus or polling loop is started.
 	write("172.16.0.1\n")
-	if _, err := liveSource(); err != nil {
+	if _, err := liveSource(nil); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("DEYE_LOGGER_IPV4", "10.0.0.1")
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	for _, bad := range []string{"", "192.0.2.1", "10.0.0.1:502", "10.0.0.1\n\n", "logger.local"} {
 		write(bad)
-		if _, err := liveSource(); err == nil || bad != "" && strings.Contains(err.Error(), bad) {
+		if _, err := liveSource(nil); err == nil || bad != "" && strings.Contains(err.Error(), bad) {
 			t.Fatal("invalid preference accepted or disclosed")
 		}
 	}
@@ -40,19 +40,19 @@ func TestLoggerPreference(t *testing.T) {
 	if err := os.Chmod(path, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := liveSource(); err == nil {
+	if _, err := liveSource(nil); err == nil {
 		t.Fatal("accepted shared preference")
 	}
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := liveSource(); err != nil {
+	if _, err := liveSource(nil); err != nil {
 		t.Fatal("environment fallback failed", err)
 	}
 	if err := os.Symlink("missing", path); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := liveSource(); err == nil {
+	if _, err := liveSource(nil); err == nil {
 		t.Fatal("followed symlink or fell back")
 	}
 }

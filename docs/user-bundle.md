@@ -29,6 +29,22 @@ Use two terminals in the same session, from the extracted directory. If a daemon
 
 Expect `SIM:reference`. Stop each command with Ctrl+C. No source is selected by default. The CLI and extension never start the daemon.
 
+## Passive relay comparison (optional, foreground only)
+
+You can run this bundle's daemon with the existing CLI and GNOME extension. No installation, login-startup change or extension reload is needed. **Only start with fresh approval for continuous live reads** on the intended logger. Stop the installed user service and any foreground daemon first. Use the saved logger preference; a systemd-only environment fallback is not inherited by a terminal. Do not start a second instance or put this command in a service override.
+
+From the verified extracted directory, in a Bash terminal:
+
+```bash
+record_dir=$(mktemp -d "$HOME/deye-relays.XXXXXXXX") &&
+printf 'Recording: %s/relay.jsonl\n' "$record_dir" &&
+./bin/deye-monitord --live-sg05lp3 --record-relays "$record_dir/relay.jsonl"
+```
+
+This starts normal live polling immediately after bus ownership, including retries and resume. It creates a new private file; use a fresh directory for each run. The first valid sample and changes of either bit are written as JSON lines. A quiet file is normal. Check the regular menu for current telemetry. When a natural event occurs, note the display time, grid connection and Smart Load status if available. Do not switch settings or provoke an outage. **Ctrl+C stops monitoring and recording.** Inspect `cat "$record_dir/relay.jsonl"` in the same terminal. Review and delete the local recording when no longer needed.
+
+`at` is UTC (relay receipt for samples); `phase_at` is the separate voltage receipt. `bit2` is the candidate grid relay, `bit3` the GEN/Smart Load flag, `volts` is L1/L2/L3. `change` means the sampled bits differed, not a confirmed grid event. `read_gap`, `invalid_flags` and `clock_gap` break continuity. The next `baseline` is not a transition. Grid status remains unknown and live alerts stay off. No address, serial or battery readings are recorded. The file can reveal power history; keep it private. A write error or 4096 records stops recording with a warning, **not polling**. No automatic restart or file rotation.
+
 ## Optional per-user placement
 
 From the verified extracted directory, use Python 3.12+ as your own non-root user. Keep this directory intact for removal. Check the destinations first; if anything is already installed, follow **Upgrade and rollback** below. Review any existing service drop-ins and login enablement first: they can still take effect at the next login.

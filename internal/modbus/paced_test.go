@@ -94,7 +94,7 @@ func TestSG05LP3PacedService(t *testing.T) {
 			attempts++
 			return scriptedDial(t, steps)(ctx, network, address)
 		})
-		svc, err := daemon.NewPacedPolling(src)
+		svc, err := daemon.NewPacedPolling(restrictedSG05LP3{candidate: src})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -268,10 +268,12 @@ func TestSG05LP3PacedBoundary(t *testing.T) {
 			{20 * time.Second, coreSteps},
 			{-time.Second, coreSteps},
 		} {
-			src.lastCore = time.Now().Add(-tc.age)
+			start := time.Now()
+			src.lastCore = start.Add(-tc.age)
 			src.dial = scriptedDial(t, tc.steps)
-			if _, err := src.Read(ctx); err != nil {
-				t.Fatal(tc.age, err)
+			m, err := src.Read(ctx)
+			if err != nil || m.RelayClosed != telemetry.Sample(true, start) {
+				t.Fatal(tc.age, m.RelayClosed, err)
 			}
 		}
 	})

@@ -287,6 +287,8 @@ class BundleRuntimeTest(BundleCase):
                 (live, invalid, 'invalid DEYE_LOGGER_IPV4'),
                 (live + sim, invalid, 'invalid daemon arguments'),
                 (sim + live, invalid, 'invalid daemon arguments'),
+                (sim + ['--record-relays', str(self.tmp / 'relay.jsonl')], None, 'requires --live-sg05lp3'),
+                (live + ['--record-relays', 'relative'], invalid, 'invalid daemon arguments'),
             ]:
                 env = dict(HOME=str(self.tmp), DBUS_SESSION_BUS_ADDRESS='unix:path=' + path)
                 if address is not None:

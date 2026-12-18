@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"sdyachok.dev/deye-monitor/internal/buildinfo"
@@ -33,6 +34,14 @@ func runWithService(args []string, serve func(context.Context, *daemon.Service) 
 			return errors.New("use --version alone")
 		}
 		version = true
+		return nil
+	})
+	var recordPath string
+	flags.Func("record-relays", "record passive live relay changes to a new private absolute `file`", func(path string) error {
+		if recordPath != "" || !filepath.IsAbs(path) {
+			return errors.New("expected one absolute path")
+		}
+		recordPath = path
 		return nil
 	})
 	var name string
@@ -76,12 +85,30 @@ func runWithService(args []string, serve func(context.Context, *daemon.Service) 
 		slog.Error("select --simulate SCENARIO or --live-sg05lp3")
 		return 2
 	}
+	if recordPath != "" && !live {
+		slog.Error("--record-relays requires --live-sg05lp3")
+		return 2
+	}
 	if live {
-		if flags.NFlag() != 1 {
+		allowed := 1
+		if recordPath != "" {
+			allowed++
+		}
+		if flags.NFlag() != allowed {
 			slog.Error("--paused and --interval require simulation")
 			return 2
 		}
-		source, configErr := liveSource()
+		var record io.Writer
+		if recordPath != "" {
+			file, openErr := os.OpenFile(recordPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+			if openErr != nil {
+				slog.Error("cannot create private relay recording; choose a new file in a writable directory")
+				return 2
+			}
+			defer file.Close()
+			record = file
+		}
+		source, configErr := liveSource(record)
 		if configErr != nil {
 			slog.Error("invalid live configuration", "error", configErr)
 			return 2

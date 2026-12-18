@@ -14,17 +14,17 @@ import (
 
 // Only absence permits fallback. A broken preference must not redirect reads
 // to a different logger left in the service environment.
-func liveSource() (telemetry.Source, error) {
+func liveSource(record io.Writer) (telemetry.Source, error) {
 	address, err := savedLogger()
 	if errors.Is(err, os.ErrNotExist) {
-		source, err := modbus.NewLiveSG05LP3(os.Getenv("DEYE_LOGGER_IPV4"))
+		source, err := modbus.NewLiveSG05LP3(os.Getenv("DEYE_LOGGER_IPV4"), record)
 		if err != nil {
 			return nil, errors.New("invalid DEYE_LOGGER_IPV4; set a private IPv4 address in Preferences or the environment")
 		}
 		return source, nil
 	}
 	if err == nil {
-		if source, err := modbus.NewLiveSG05LP3(address); err == nil {
+		if source, err := modbus.NewLiveSG05LP3(address, record); err == nil {
 			return source, nil
 		}
 	}

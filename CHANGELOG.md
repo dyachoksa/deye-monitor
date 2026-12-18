@@ -6,6 +6,8 @@ User-visible changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 ### Added
 
+- Optional [passive relay recording](docs/user-bundle.md#passive-relay-comparison-optional-foreground-only) for live SG05LP3 monitoring. `--record-relays` records candidate grid and GEN bit changes with phase voltages locally, without extra requests, live grid decisions or notifications.
+
 - Live SG05LP3 snapshots now include L1–L3 load, grid frequency, and battery temperature, voltage and current. Both clients use the same readings. Temperature shares the voltage and SOC request. The expanded exchange poll adds one FC03 request per alternating pair; the polling interval is unchanged.
 
 - A Linux x86-64 [per-user bundle](docs/user-bundle.md) with the CLI, daemon, optional GNOME Shell 51 extension, optional systemd user service, licenses and SHA-256 checksums. The installer requires Python 3.12+; running the binaries does not require Python or Go.

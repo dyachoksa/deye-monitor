@@ -38,7 +38,7 @@ func frequency(p sg05lp3Payload) telemetry.Reading[float64] {
 // Low-voltage model: signed centiamps, positive for discharge.
 func (c sg05lp3Cycle) details() telemetry.Measurements {
 	word := binary.BigEndian.Uint16
-	m := c.measurements()
+	m := c.decode()
 	m.GridHz = frequency(c[609])
 	// Register 586 encodes tenths of a degree above −100 °C. Widen before subtracting.
 	if temp := c[586]; len(temp.data) == 2 {

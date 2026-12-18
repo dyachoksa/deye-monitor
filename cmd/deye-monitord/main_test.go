@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"sdyachok.dev/deye-monitor/internal/daemon"
@@ -43,6 +45,47 @@ func TestConfiguration(t *testing.T) {
 	}
 	if run([]string{"--version"}) != 0 || run([]string{"--help"}) != 0 || run([]string{"--simulate", "reference"}) != 1 {
 		t.Fatal("unexpected help or missing bus exit status")
+	}
+}
+
+func TestPrivateRelayRecording(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Setenv("DEYE_LOGGER_IPV4", "10.0.0.1")
+	const live = "--live-sg05lp3"
+	const record = "--record-relays"
+	path := filepath.Join(dir, "relay.jsonl")
+	deny := func(context.Context, *daemon.Service) error { t.Fatal("unexpected service"); return nil }
+	for _, args := range [][]string{{record, path}, {"--simulate", "reference", record, path}, {live, record, "relative"}, {live, record, path, record, path}, {live, record, path, "--paused=false"}, {live, record, path, "--interval=5s"}} {
+		if runWithService(args, deny) != 2 {
+			t.Fatal(args)
+		}
+	}
+	if code := runWithService([]string{live, record, path}, func(_ context.Context, s *daemon.Service) error {
+		if s.Latest().Frame.Grid != telemetry.Unknown {
+			t.Fatal("unexpected grid state")
+		}
+		return nil
+	}); code != 0 {
+		t.Fatal(code)
+	}
+	info, err := os.Stat(path)
+	if err != nil || info.Mode().Perm() != 0600 || info.Size() != 0 {
+		t.Fatal(info, err)
+	}
+	if err := os.WriteFile(path, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(path, path+".link"); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{path, path + ".link"} {
+		if runWithService([]string{live, record, p}, deny) != 2 {
+			t.Fatal(p)
+		}
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != "keep" {
+		t.Fatal(string(b), err)
 	}
 }
 

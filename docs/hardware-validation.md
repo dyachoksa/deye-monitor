@@ -150,7 +150,7 @@ This trial exercised the framing code, not the normal daemon scheduler or client
 Public references, not a verified map for the installed firmware:
 
 - [V105.1](https://github.com/user-attachments/files/16798469/MODBUS.RTU.V105.1-20231006.pdf) p. 32 and [V104.3.1 for SG01-HP3-AM2](https://github.com/user-attachments/files/16597916/MODBUSRTU.V104.3.1.1111_SG01-HP3-AM2.pdf) p. 31 label register 552 bit 0 inverter, bit 2 grid and bit 3 generator (1 on). The [community three-phase profile](https://github.com/davidrapan/ha-solarman/blob/84982c5be1cda2c9642d87dd37e2bffd4aef6b83/custom_components/solarman/inverter_definitions/deye_p3.yaml#L1955-L1995) uses separate masks `0x0004` and `0x0008`. It references those documents and is not independent device evidence.
-- The [related SG05LP3-EU-SM2 manual](https://www.deyeinverter.com/deyeinverter/2026/12/02/B-Manual-SUN--3-12-K-SG05LP3-EU-SM2-30240301004732-20261202-en-vnAx.pdf#page=44) describes **Gen Port Use → SmartLoad Output → On Grid always on**. The owner confirmed Smart Load mode with **On Grid always on** checked. The GEN port can therefore be energized as an output when on-grid. This is consistent with both flags changing (`0001` → `000D`); bit 3 does not establish generator production or independently identify the grid relay. Keep the bit 2 interpretation test-only until independently corroborated, ideally in a naturally occurring state separating bits 2 and 3. Never compare the whole word to `000D` as a connection test.
+- The [related SG05LP3-EU-SM2 manual](https://www.deyeinverter.com/deyeinverter/2026/12/02/B-Manual-SUN--3-12-K-SG05LP3-EU-SM2-30240301004732-20261202-en-vnAx.pdf#page=44) describes **Gen Port Use → SmartLoad Output → On Grid always on**. The owner confirmed Smart Load mode with **On Grid always on** checked. The GEN port can therefore be energized as an output when on-grid. This is consistent with both flags changing (`0001` → `000D`); bit 3 does not establish generator production or independently identify the grid relay. Keep bit 2 out of live grid decisions until independently corroborated for this installation, ideally in a naturally occurring state separating bits 2 and 3. Never compare the whole word to `000D` as a connection test.
 
 ### Relay decision review (offline)
 
@@ -160,7 +160,7 @@ The observed change is `0x0001 XOR 0x000D = 0x000C`. Either bit alone fits both 
 | --- | --- | --- | --- |
 | `0001` | 0 | 0 | Observed during reported outage |
 | `000D` | 1 | 1 | Observed after restoration |
-| `0005` | 1 | 0 | Synthetic only; candidate grid closed, Smart Load off |
+| `0005` | 1 | 0 | Synthetic locally; also observed in the [related SM2 dump](#public-sg05lp3-relay-evidence) with the GEN bit clear |
 | `0009` | 0 | 1 | Synthetic only; candidate grid open, Smart Load on |
 
 A naturally occurring mismatch requires an independent, time-aligned indication of actual grid connection and ideally Smart Load output status. Voltage return before closure could help test the timing, but voltage alone cannot identify either relay. If the flags never separate, seek a firmware-applicable vendor map rather than changing settings or inducing an outage. Any new reads require separate approval.
@@ -300,9 +300,35 @@ At 12:52:26 UTC, a temporary one-shot daemon made one approved connection to the
 
 The payload `04a4 1521 0064` gives raw 1188, 54.09 V and 100% SOC. The [conversion](modbus-tcp-adapter.md#battery-temperature) yields 18.8 °C. The [offline replay](../internal/modbus/sg05lp3_details_test.go) checks this arithmetic. The owner confirmed all three displayed values. The live core plan now includes 586 in the voltage and SOC request and publishes temperature without adding a seventh request. This single point does not establish accuracy at other temperatures, sensor location or absent-sensor codes. The combined schedule has only been tested offline.
 
+## Public SG05LP3 relay evidence
+
+A [public diagnostic fixture](https://github.com/maxbanton/hass-deye-local/blob/9db92ea94e3f0729893da14fa5e531d2c47216f3/tests/three_phase_dumps.py#L105-L141) from a **SUN-12K-SG05LP3-EU-SM2**, not this installation, separates the flags. In `SG05LP3_12K`, offset `0x0228` is the fifth word of the `0x0224` row: `0005` (bit 2 set, bit 3 clear). The dump also contains 232.6/235.1/230.1 V at 598–600, 50.00 Hz at 609 and 2766 at 625 with 690 zero. These are consistent with grid import, not a simultaneous import bracket or independent relay measurement. Protocol `0104` matches, but the model suffix differs and word 15 is `1170`, not the reported `1175` component.
+
+[Hass Deye Local](https://github.com/maxbanton/hass-deye-local/blob/9db92ea94e3f0729893da14fa5e531d2c47216f3/custom_components/deye_local/models.py#L1055) uses bit 2. A [12K SM2 owner](https://github.com/maxbanton/hass-deye-local/issues/9#issuecomment-7125550802) separately confirmed a closed indication while connected, not a time-aligned comparison with this dump or a local disconnection test. [Barnex](https://github.com/bobyk/barnex-maps/blob/90b2ee5051da854e6abb24577962c284cc0c0dc5/maps/deye_sg04lp3.json#L15-L23) also uses bit 2 but [cites overlapping references](https://github.com/bobyk/barnex-maps/pull/5). This strengthens the bit 2 interpretation without verifying the installed firmware.
+
+No independent instantaneous connection flag was established. V105.1 labels 500 as operating state, 551 as power switch status and 503 as daily grid-connected seconds. A cumulative counter is not a relay indication; 503 is zero even in the above dump. Do not add it to polling. Seek firmware-specific confirmation of 552 or a natural, time-aligned local comparison as described in the [decision review](#relay-decision-review-offline). The adapter now decodes the candidate internally from the existing first reply of both plans. The [verification gate](modbus-tcp-adapter.md#restricted-publication-boundary) discards it before the live processor, so neither client sees a relay reading, grid transition or live alert. The public evidence review involved no device access.
+
+## Bounded relay comparison (2026-12-18)
+
+After separate approval, the installed user service was stopped and absence of a daemon process and bus owner verified. A temporary daemon read 552 and 598–600 over TCP 502, unit 1, FC03 only. Three connections, six successful replies, no retries or writes. Cycle starts were spaced 10 s apart; receipt times below are relative to start, not request times. The run lasted 21.087 s of a 22 s budget (13:39:14–13:39:35 UTC). Connections closed, the temporary build was removed and the service was confirmed inactive. Approval exhausted.
+
+| Relay receipt | 552 | Phase receipt | 598–600 | L1 / L2 / L3 (V) |
+| --- | --- | --- | --- | --- |
+| +0.146 s | `000D` | +1.160 s | `081C 0844 0828` | 207.6 / 211.6 / 208.8 |
+| +10.075 s | `000D` | +11.078 s | `081C 082E 0836` | 207.6 / 209.4 / 210.2 |
+| +20.085 s | `000D` | +21.087 s | `081A 0839 0841` | 207.4 / 210.5 / 211.3 |
+
+The owner confirmed the inverter was on-grid during the comparison and the display showed approximately 207 / 210 / 210 V on L1 / L2 / L3. This is a rounded comparison across the observation window, not three individually timed display samples. Bits 2 and 3 stayed set, consistent with a closed grid relay and the configured Smart Load output. The run did not distinguish the bits or capture a transition. The temporary daemon published no snapshots or alerts; live grid evaluation remains gated.
+
+## Passive transition comparison
+
+The [opt-in foreground recorder](user-bundle.md#passive-relay-comparison-optional-foreground-only) is for a separately authorized continuous session, not an extension of the bounded trial. No session is authorized by building or installing it. Record the inverter display time and timezone, independent connection indication, Smart Load output if available and phase voltages around naturally occurring transitions. Do not force a transition. Compare only within a continuous recording segment. A bit change may precede the voltage sample by about a second; polling can miss intermediate states. Equal bits throughout still cannot distinguish their roles. Do not infer a grid transition across a gap or from voltage, import or GEN alone.
+
+[Offline wire tests](../internal/modbus/relay_trace_test.go) exercise both six-request plans, independent flags, dry contacts, invalid replies, baseline recovery and bounded output. The [private-bus comparison](../internal/modbus/restricted_integration_test.go) records internally while checking both clients for unknown grid, unavailable relay and no alerts. These are not new hardware observations.
+
 ## Private-bus SG05LP3 replay
 
-The [end-to-end harness](../internal/modbus/sg05lp3_integration_test.go) feeds sanitized payloads directly to the test-only decoder. The real paced polling loop, processor and session service publish to compiled CLI `watch --json` and, with the extension tag, the [GJS recording consumer](../tests/extension/consumer.js). The source is explicitly `SIM:sg05lp3-replay` on a disposable private bus. It has no network acquisition, selectable scenario, playback controls or desktop notification sink. Unlike virtual playback, this polling fixture uses wall-clock timestamps. An integration-only constructor scales the schedule to 1 s slots, an 800 ms deadline, 200 ms minimum pause and 3 s freshness. Within-cycle timestamps are modeled, not new measurements.
+The [end-to-end harness](../internal/modbus/sg05lp3_integration_test.go) feeds sanitized payloads directly to the shared decoder without the live publication filter. The real paced polling loop, processor and session service publish to compiled CLI `watch --json` and, with the extension tag, the [GJS recording consumer](../tests/extension/consumer.js). The source is explicitly `SIM:sg05lp3-replay` on a disposable private bus. It has no network acquisition, selectable scenario, playback controls or desktop notification sink. Unlike virtual playback, this polling fixture uses wall-clock timestamps. An integration-only constructor scales the schedule to 1 s slots, an 800 ms deadline, 200 ms minimum pause and 3 s freshness. Within-cycle timestamps are modeled, not new measurements.
 
 | Publication | Scripted evidence | Expected result |
 | --- | --- | --- |

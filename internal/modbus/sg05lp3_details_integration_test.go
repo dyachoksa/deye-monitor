@@ -40,7 +40,7 @@ func TestSG05LP3DetailClients(t *testing.T) {
 	if r := next(); r.Type != "service_unavailable" {
 		t.Fatal(r)
 	}
-	src := detailReplay{t}
+	src := restrictedSG05LP3{candidate: detailReplay{t}}
 	svc, err := daemon.NewPacedPolling(src)
 	integrationOK(t, err)
 	stop := servePolling(t, b, svc)
