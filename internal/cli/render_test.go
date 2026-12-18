@@ -12,6 +12,17 @@ import (
 	"sdyachok.dev/deye-monitor/internal/protocol"
 )
 
+func TestOptionalBatteryTemperature(t *testing.T) {
+	e := renderFixture()
+	if strings.Contains(rendered(t, e, false, true, false), "Temperature") {
+		t.Fatal("temperature without daemon evidence")
+	}
+	e.Snapshot.Values["BatteryTemperatureC"] = protocol.Number{Quality: "valid", AtMS: 20000, Value: -1.2}
+	if text := rendered(t, e, false, true, false); !strings.Contains(text, "Temperature: -1.2 °C (valid, age 0 ms)") {
+		t.Fatal(text)
+	}
+}
+
 func renderFixture() client.Event {
 	return client.Event{Type: "snapshot", Owner: ":1.42", Snapshot: protocol.Snapshot{
 		Source: "SIM:reference", Sequence: "18446744073709551615", PublishedMS: 1800000000000,

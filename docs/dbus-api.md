@@ -39,6 +39,8 @@ Fields in wire order:
 - `GridImportW`, `GridExportW`, `GridV1`, `GridV2`, `GridV3`, `GridHz`
 - `BatteryPercent`, `BatteryV`, `BatteryA`, `ChargeW`, `DischargeW`, `SolarW`
 
+`Values["BatteryTemperatureC"]` is an optional temperature reading in degrees Celsius with the same quality and timestamp rules. Its absence is not a zero temperature or a communication failure. The SG05LP3 core plan reads it together with battery voltage and SOC.
+
 `Values["MissingPhaseMask"]` is an optional daemon evaluation, not a voltage reading. Its `Quality` is `valid`, its `AtMS` is the snapshot's evaluation time, and its `Value` is an integer from 1 to 6 encoded as a `float64`. Add the bits for absent phases: L1 = 1, L2 = 2, L3 = 4. For example, 5 means L1 and L3 are absent.
 
 The daemon includes this key only while `online` with `voltage present, disconnected`: a valid open relay, at least one phase in the present band and one or two in the absent band. Only valid readings count. Missing, invalid, stale and intermediate voltages contribute no bits. Otherwise the key is omitted, never zero. Omission does not prove all phases are present. This detail describes the current evaluation, independent of transition confirmation.

@@ -34,7 +34,7 @@ function scrollKey(controller, adjustment) {
     return Clutter.EVENT_STOP;
 }
 
-function buildMenu(menu) {
+function buildMenu(menu, settings) {
     const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
     // Non-reactive popup-menu-item styling dims everything as a disabled action.
     item.style_class = 'deye-information';
@@ -64,6 +64,7 @@ function buildMenu(menu) {
         line.add_child(value);
         content.add_child(line);
         rows[key] = value;
+        return line;
     }
     function group(title) {
         content.add_child(label(title, 'deye-group'));
@@ -73,14 +74,14 @@ function buildMenu(menu) {
     row('gridText', _('Grid'), true);
     row('LoadW', _('Total load'), true);
     row('BatteryPercent', _('Battery charge'), true);
-    row('SolarW', _('Solar generation'));
+    settings.bind('show-solar-generation', row('SolarW', _('Solar generation')), 'visible', Gio.SettingsBindFlags.GET);
     group(_('Load by phase'));
     row('PhaseLoadW1', _('L1'));
     row('PhaseLoadW2', _('L2'));
     row('PhaseLoadW3', _('L3'));
     group(_('Grid'));
     row('GridImportW', _('Import'));
-    row('GridExportW', _('Export'));
+    settings.bind('show-grid-export', row('GridExportW', _('Export')), 'visible', Gio.SettingsBindFlags.GET);
     row('RelayClosed', _('Relay'));
     row('GridV1', _('L1 input'));
     row('GridV2', _('L2 input'));
@@ -89,19 +90,19 @@ function buildMenu(menu) {
     group(_('Battery'));
     row('BatteryV', _('Voltage'));
     row('BatteryA', _('Current (+ discharge)'));
+    const temperature = row('BatteryTemperatureC', _('Temperature'));
     row('ChargeW', _('Charging'));
     row('DischargeW', _('Discharging'));
-    group(_('Snapshot'));
-    row('time', _('Evaluation time'));
-    row('sequence', _('Sequence'));
+    row('time', _('Last updated at')).add_style_class_name('deye-updated');
 
     return view => {
         content.visible = view.state === 'snapshot';
         message.visible = !content.visible;
         message.text = view.message ?? '';
         if (content.visible) {
+            temperature.visible = Boolean(view.fields.BatteryTemperatureC);
             for (const [key, actor] of Object.entries(rows))
-                actor.text = view.fields[key]?.text ?? view[key];
+                actor.text = view.fields[key]?.text ?? view[key] ?? '';
         }
     };
 }
@@ -190,8 +191,9 @@ export default class DeyeMonitor extends Extension {
             const button = new PanelMenu.Button(0.5, _('Deye Monitor'));
             this._button = button;
             const panel = buildPanel(button, this.dir.get_child('icons'));
-            const menu = buildMenu(button.menu);
-            this._controller = new Controller(this.getSettings(), view => {
+            const settings = this.getSettings();
+            const menu = buildMenu(button.menu, settings);
+            this._controller = new Controller(settings, view => {
                 panel(view);
                 menu(view);
             }, alert => this._notify(alert), _);

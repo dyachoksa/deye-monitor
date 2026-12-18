@@ -275,6 +275,31 @@ Each row below is a **separate** possible session, not a command or standing per
 
 Before any live rehearsal, enforce request/connection ceilings and elapsed limits including sleep (Linux boot-time clock, not just Go monotonic time). Check again after waits and before every dial and request. Stop on cancellation, expiry, unexpected response, exception, display disagreement or any failure outside the approved row. Close connections, remove temporary builds and record sanitized relative timings, counts, freshness, health, grid state and transitions. Use a private bus and recording sink only; require no grid alerts on pauses, loss, recovery or resume. Without a verified relay the restricted profile cannot validate live outage notifications.
 
+## Additional measurement comparison (2026-12-18)
+
+**One approved session completed; approval exhausted.** The [candidate detail plan](modbus-tcp-adapter.md#additional-sg05lp3-readings-under-review) ran once in a temporary daemon build after confirming the user service was inactive, no daemon process or bus owner existed and the saved endpoint matched the approval. The connection closed and the temporary build was removed. The service was not restarted. Any further comparison requires fresh approval. Reuse the timing and stop rules above: one TCP 502 connection, unit 1, at most six FC03 requests in order `552`, `609`, `650–653`, `656–659`, `587–588`, `590–591`, at least 1 s between request starts, 3 s per dial/request and 8 s overall including sleep. No retries, scans, settings changes, solar or export reads. No automatic follow-up or production enablement.
+
+The session ran from 12:12:33 to 12:12:38 UTC. Six valid replies, no retries. Sanitized FC03 payloads:
+
+| Receipt | Start | Raw words (hex) | Candidate reading |
+| --- | --- | --- | --- |
+| +0.058 s | 552 | `000d` | Bits 2 and 3 both set; still ambiguous |
+| +1.126 s | 609 | `1383` | 49.95 Hz |
+| +2.200 s | 650 | `0102 004d 0000 014c` | L1/L2/L3 258/77/0 W; total 332 W |
+| +3.278 s | 656 | `0000 0000 0000 0000` | All four high words zero |
+| +4.342 s | 587 | `14e9 0064` | 53.53 V, 100% SOC |
+| +5.419 s | 590 | `0071 00d5` | 113 W discharge, +2.13 A |
+
+The phase sum is 335 W, 3 W above the reported total. Preserve both; the reason for the difference is unknown. Battery V × A is about 114 W, close to the power reading but not independent evidence. [Payload replay](../internal/modbus/sg05lp3_details_test.go) checks arithmetic only. The owner subsequently confirmed the displayed readings and that L3 normally has little or no load. Treat zero as a measured value, not missing data. This is an approximate comparison, not an instrument calibration. The live allowlist now includes phase loads, grid frequency, battery voltage and signed current. Only the discharge direction was observed for current. The combined expanded alternating schedule has been tested offline, not on the device.
+
+Compare stable, time-aligned display readings for individual and total consumption (not UPS), grid Hz, battery V and A, direction and SOC. Record display precision and refresh interval first; use half a display increment plus half a register increment for rounded steady values in matching units. Changing or ambiguous readings need separate evidence. Verify direction under naturally occurring charging and discharging; do not force either. For relay evidence seek a separate indication of grid and Smart Load status, not another voltage-only comparison. Keep grid unknown and alerts off until corroborated.
+
+## Battery temperature sample (2026-12-18)
+
+At 12:52:26 UTC, a temporary one-shot daemon made one approved connection to the configured logger (TCP 502, unit 1) and one FC03 read of 586–588. The installed service was inactive with no bus owner. The reply arrived 112 ms after start, within the six-second ceiling. The connection closed without retries or writes, the temporary build was removed and the service was not restarted. Approval is exhausted.
+
+The payload `04a4 1521 0064` gives raw 1188, 54.09 V and 100% SOC. The [conversion](modbus-tcp-adapter.md#battery-temperature) yields 18.8 °C. The [offline replay](../internal/modbus/sg05lp3_details_test.go) checks this arithmetic. The owner confirmed all three displayed values. The live core plan now includes 586 in the voltage and SOC request and publishes temperature without adding a seventh request. This single point does not establish accuracy at other temperatures, sensor location or absent-sensor codes. The combined schedule has only been tested offline.
+
 ## Private-bus SG05LP3 replay
 
 The [end-to-end harness](../internal/modbus/sg05lp3_integration_test.go) feeds sanitized payloads directly to the test-only decoder. The real paced polling loop, processor and session service publish to compiled CLI `watch --json` and, with the extension tag, the [GJS recording consumer](../tests/extension/consumer.js). The source is explicitly `SIM:sg05lp3-replay` on a disposable private bus. It has no network acquisition, selectable scenario, playback controls or desktop notification sink. Unlike virtual playback, this polling fixture uses wall-clock timestamps. An integration-only constructor scales the schedule to 1 s slots, an 800 ms deadline, 200 ms minimum pause and 3 s freshness. Within-cycle timestamps are modeled, not new measurements.
@@ -294,7 +319,9 @@ The ordering and repeated samples are synthetic; they do not reconstruct a real 
 
 The [restricted filter](modbus-tcp-adapter.md#restricted-publication-boundary) was exercised offline. [Decoder tests](../internal/modbus/restricted_test.go) preserve +115, +114 and +103 counts from the three full-SOC observations. A 100% reading alone cannot distinguish discharge, idle or measurement offset. The separate [battery pairs](#approved-battery-pairs-2026-12-17) support the approximate magnitude. Restricted tests now cover those pairs and the earlier 2542 W charging observation. No idle threshold was added.
 
-The [private-bus test](../internal/modbus/restricted_integration_test.go) replayed the first two alternating cycles as `SIM:sg05lp3-plan` through the real 10 s scheduler, in-memory FC03 replies and restricted source. CLI and GJS agreed on 285 W load, 100% SOC and 115 W discharge with a discharging marker, then 283 W import with unchanged load and battery observation times. Phase voltages updated; grid remained unknown. No unsupported fields, grid transitions or recorded alerts were exposed. The updated restricted replay passed with race detection. This is not a second hardware trial or native Shell review.
+The [private-bus test](../internal/modbus/restricted_integration_test.go) now combines separate comparison payloads on a synthetic timeline through the live constructor with an in-memory dialer. CLI and GJS agreed on 258/77/0 W phase loads, 332 W total, 18.8 °C, 54.09 V and +2.13 A, then 49.95 Hz and 283 W import. The expanded replay passed with race detection; this combination was never sampled simultaneously on hardware.
+
+The earlier test replayed the first two alternating cycles as `SIM:sg05lp3-plan` through the real 10 s scheduler, in-memory FC03 replies and restricted source. CLI and GJS agreed on 285 W load, 100% SOC and 115 W discharge with a discharging marker, then 283 W import with unchanged load and battery observation times. Phase voltages updated; grid remained unknown. No unsupported fields, grid transitions or recorded alerts were exposed. The updated restricted replay passed with race detection. This is not a second hardware trial or native Shell review.
 
 ## Offline evidence
 
@@ -322,9 +349,9 @@ Go 1.27.5 on Linux, cached dependencies, `GOTOOLCHAIN=local GOPROXY=off`, `DBUS_
 | Required comparison | Evidence needed | Result |
 | --- | --- | --- |
 | Transport and mapping | Matched request/reply framing, function, port and unit; published vs wire numbering, width, byte/word order, signedness, scaling, invalid codes for each field | Version matched; 12 outage/restoration, 3 grid comparison, 180 paced, 33 alternating, 6 battery comparison and 28 planned-pause requests succeeded, mapping incomplete |
-| Load and generation | Active W vs kW, total and L1–L3, measurement boundary and excluded circuits, PV generation | Total load consistent with display; coverage, individual loads and PV unverified |
-| Grid and battery | CT orientation, import/zero/export, SOC %, V, current A and charge/idle/discharge W; compare arrows as well as magnitude | SOC, charging and full-SOC discharge matched approximately; 2.74 kW import confirmed at display precision; zero/export and battery V/A untested |
-| Grid connection | Independent grid relay indication open/closed, input L1/L2/L3 order and V, Hz, natural phase loss, voltage return before closure; reassess illustrative 10/180 V bands | Connected indication and rounded phase readings confirmed; relay bit, Hz, phase loss and transition timing unresolved |
+| Load and generation | Active W vs kW, total and L1–L3, measurement boundary and excluded circuits, PV generation | Total and individual phase loads confirmed approximately; coverage and PV unverified |
+| Grid and battery | CT orientation, import/zero/export, SOC %, V, current A and charge/idle/discharge W; compare arrows as well as magnitude | SOC, charging power, full-SOC discharge, battery V and discharge A matched approximately; temperature matched at 18.8 °C; 2.74 kW import confirmed at display precision; zero/export and charging A unverified |
+| Grid connection | Independent grid relay indication open/closed, input L1/L2/L3 order and V, Hz, natural phase loss, voltage return before closure; reassess illustrative 10/180 V bands | Connected indication, rounded phase readings and grid frequency confirmed approximately; relay bit, absent-input Hz, phase loss and transition timing unresolved |
 | Reliability and alerts | Count attempts, timeouts, partial blocks, latency and recovery intervals during approved observation. Correlate natural gaps and normal suspend/resume with sequences, CLI, Shell and display. Verify no catch-up burst, loss alert masquerading as outage, replay or duplicate, and one enabled alert per subsequent confirmed transition | 30/30 core, 6/6 alternating, 5/5 planned-pause and 12/12 live observation cycles completed; [physical sleep](#owner-initiated-suspend-2026-12-18) cleared cached readings. A [separate recovery run](#post-wake-network-recovery-2026-12-18) restored telemetry on the first retry without a grid event |
 
 If the display cannot independently establish a value (especially relay position), seek applicable independent evidence and leave it unknown. Never infer it from net flow. Do not provoke a transition to fill a row. Keep unsupported fields absent and the production profile disabled until reviewed comparisons substantiate the mapping and behavior for this installation.

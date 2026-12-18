@@ -33,6 +33,8 @@ if (!(prefs instanceof ExtensionPreferences))
 const settings = prefs.getSettings();
 const defaults = {
     'show-battery': true,
+    'show-solar-generation': false,
+    'show-grid-export': false,
     'show-direction': true,
     'low-battery-threshold': 15,
     notifications: false,
@@ -43,6 +45,8 @@ const defaults = {
 };
 const edited = {
     'show-battery': false,
+    'show-solar-generation': true,
+    'show-grid-export': true,
     'show-direction': false,
     'low-battery-threshold': 65,
     notifications: true,
@@ -127,6 +131,9 @@ if (phase === 'edit') {
     rows['show-direction'].active = false;
     rows['low-battery-threshold'].value = 65;
     rows['show-battery'].active = false;
+    rows['show-solar-generation'].active = true;
+    rows['show-grid-export'].active = true;
+    rows['show-grid-export'].grab_focus();
     rows.notifications.active = true;
     for (const key of Object.keys(edited).filter(k => k.startsWith('notify-')))
         rows[key].active = edited[key];

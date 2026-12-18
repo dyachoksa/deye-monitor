@@ -46,6 +46,23 @@ export default class Probe extends Extension {
         const link = monitor?._connection;
         if (link?.owner?.stream.last !== BigInt(sequence) || !button.accessible_name.includes('SIM:'))
             return false;
+        if (['connected', 'solar-only', 'both-flows', 'export-only', 'bottom'].includes(action)) {
+            const uk = GLib.getenv('LANGUAGE') === 'uk';
+            const visible = new Set();
+            function collect(actor) {
+                if (!actor.visible)
+                    return;
+                if (actor.clutter_text)
+                    visible.add(actor.text);
+                for (const child of actor.get_children())
+                    collect(child);
+            }
+            collect(button.menu.actor);
+            if (!visible.has(uk ? 'Останнє оновлення' : 'Last updated at') ||
+                visible.has(uk ? 'Сонячна генерація' : 'Solar generation') !== ['solar-only', 'both-flows'].includes(action) ||
+                visible.has(uk ? 'Віддача в мережу' : 'Export') !== ['export-only', 'both-flows'].includes(action))
+                return false;
+        }
         if (action === 'hidden' || action === 'restored') {
             const battery = button.accessible_name.includes(GLib.getenv('LANGUAGE') === 'uk'
                 ? 'заряд акумулятора' : 'battery');
@@ -115,7 +132,8 @@ export default class Probe extends Extension {
             const snapshot = new Stream().accept(new GLib.Variant('((sxsxssssa{s(sxd)}(sxb)))', [[
                 '1', 0, 'SIM:panel-fixture', 0, 'online',
                 open ? 'disconnected, cause unknown' : 'unknown', '', '',
-                {LoadW: ['valid', 0, 724], BatteryPercent: ['valid', 0, 80]},
+                {LoadW: ['valid', 0, 724], BatteryPercent: ['valid', 0, 80],
+                                    BatteryTemperatureC: ['valid', 0, 25.1]},
                 open ? ['valid', 0, false] : ['unavailable', -1, false],
             ]]));
             Main.extensionManager.lookup(uuid).stateObj._monitor._emit({state: 'snapshot', snapshot});

@@ -4,7 +4,7 @@ Deye Monitor is a local, read-only monitoring project for Deye hybrid inverters 
 
 **0.9.0-dev — per-user packaging and stabilization.** See the [bundle guide](docs/user-bundle.md) and [unreleased changes and migration notes](CHANGELOG.md). This is not a production release.
 
-**Live monitoring has limited hardware validation.** The [opt-in daemon source](docs/daemon.md#live-monitoring) targets one SUN-12K-SG05LP3-EU installation. Only the daemon reads the local logger. Both clients show the same load, phase voltages, battery SOC and direction, and positive import when available. **Live grid state stays unknown and grid alerts are off** until the relay is independently verified. During a [physical suspend check](docs/hardware-validation.md#post-wake-network-recovery-2026-12-18), the daemon cleared old readings after wake and recovered from an unreachable network on the first scheduled retry.
+**Live monitoring has limited hardware validation.** The [opt-in daemon source](docs/daemon.md#live-monitoring) targets one SUN-12K-SG05LP3-EU installation. Only the daemon reads the local logger. Both clients show total and per-phase load, grid phase voltages and frequency, battery SOC, temperature, voltage, signed current and power direction, plus positive import when available. See the [additional measurement comparison](docs/hardware-validation.md#additional-measurement-comparison-2026-12-18). **Live grid state stays unknown and grid alerts are off** until the relay is independently verified. During a [physical suspend check](docs/hardware-validation.md#post-wake-network-recovery-2026-12-18), the daemon cleared old readings after wake and recovered from an unreachable network on the first scheduled retry.
 
 ## Monitor from the terminal
 
@@ -77,7 +77,7 @@ The [native extension](docs/gnome-shell-extension.md) shows grid or communicatio
 
 Open **Deye Monitor → Preferences** in GNOME Extensions, even without the daemon. Under **Live Monitoring**, save the logger’s private IPv4 address. This takes priority over `DEYE_LOGGER_IPV4` on the next explicit live start. Clear and save to use the environment again. Saving never starts monitoring.
 
-For the top bar and notifications: Battery charge and arrows default on. Grid notifications default **off**; simulation also requires **Allow SIM notifications**. With both enabled, the reference replay reports outage, voltage with an open relay, then reconnection. Neither lost telemetry nor a low battery sends a notification. [Settings and alert rules](docs/gnome-shell-extension.md#preferences-and-notifications) include upgrade and reset instructions.
+The menu shows one **Last updated at** time. Under **Preferences → Menu**, choose whether to show solar generation and grid export. Both default off; showing a row does not enable acquisition. Battery charge and arrows default on. Grid notifications default **off**; simulation also requires **Allow SIM notifications**. With both enabled, the reference replay reports outage, voltage with an open relay, then reconnection. Neither lost telemetry nor a low battery sends a notification. [Settings and alert rules](docs/gnome-shell-extension.md#preferences-and-notifications) include upgrade and reset instructions.
 
 See the guide for optional per-user installation, removal and side-by-side verification. `make check-extension` runs GJS and private-bus comparisons. `make review-shell` exercises an isolated Shell with virtual displays on supported development hosts. Neither installs the extension on your desktop.
 

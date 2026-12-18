@@ -13,7 +13,7 @@ import (
 type pacedSource struct {
 	transport
 	core     func() [6]block
-	exchange func() [5]block
+	exchange func() [6]block
 	lastCore time.Time
 }
 
@@ -34,15 +34,12 @@ func (s *pacedSource) read(ctx context.Context, dial dialFunc) (telemetry.Measur
 	age := start.Sub(s.lastCore)
 	exchange := !s.lastCore.IsZero() && age > 0 && age < 20*time.Second
 	s.lastCore = time.Time{}
-	var blocks []block
+	build := s.core
 	if exchange {
-		plan := s.exchange()
-		blocks = plan[:]
-	} else {
-		plan := s.core()
-		blocks = plan[:]
+		build = s.exchange
 	}
-	m, n, err := s.acquire(ctx, dial, blocks, true)
+	plan := build()
+	m, n, err := s.acquire(ctx, dial, plan[:], true)
 	// Relay and phases form the required prefix. Never publish a new relay
 	// on its own against retained voltages after a failed second request.
 	if n < 2 || errors.Is(err, context.Canceled) {

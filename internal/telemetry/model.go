@@ -35,6 +35,7 @@ type Measurements struct {
 	GridV                              [3]Reading[float64]
 	GridHz                             Reading[float64]
 	BatteryPercent, BatteryV, BatteryA Reading[float64]
+	BatteryTemperatureC                Reading[float64]
 	ChargeW, DischargeW, SolarW        Reading[float64]
 }
 
@@ -76,6 +77,7 @@ func (m *Measurements) update(in Measurements, now time.Time, limit time.Duratio
 	bounded(&m.BatteryPercent, in.BatteryPercent, 0, 100)
 	number(&m.BatteryV, in.BatteryV)
 	bounded(&m.BatteryA, in.BatteryA, -math.MaxFloat64, math.MaxFloat64)
+	bounded(&m.BatteryTemperatureC, in.BatteryTemperatureC, -100, 200)
 	number(&m.ChargeW, in.ChargeW)
 	number(&m.DischargeW, in.DischargeW)
 	number(&m.SolarW, in.SolarW)

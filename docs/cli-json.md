@@ -23,7 +23,7 @@ Every object has `schema` (integer `1`) and `type` (string). Require a supported
 | `grid` | String: `unknown`, `connected`, `grid unavailable`, `voltage present, disconnected` or `disconnected, cause unknown`. |
 | `baseline` | Boolean. True for status and the first accepted publication on each watch subscription, including after reconnection or resync. |
 | `transition` | Null or an object with grid strings `from`, `to` and boolean `live`. Only act on `live: true` for a new confirmation. Getter confirmations and baseline signals are historical. |
-| `measurements` | Object keyed by the 17 names in the example, including boolean `RelayClosed`. |
+| `measurements` | Object with the 17 base readings in the example, including boolean `RelayClosed`. Optional `BatteryTemperatureC` (unit `°C`) appears only when supplied by the daemon. |
 
 Each measurement has `quality` (string), `observed_ms` (integer in the evaluation time domain or null), `value` (number, boolean or null) and `unit` (string). `valid` is usable, including `0` and `false`. `stale` preserves a historical value. `invalid` and `unavailable` have null values; invalid can retain an observation timestamp. Never infer freshness from wall time. Number values preserve the transmitted float64 without human rounding. `bool` means closed when true. W, V, A, Hz and % follow [measurement conventions](simulator.md#processing-contract), with phase keys numbered 1–3. Unknown numeric dictionary keys are not automatically added to schema 1.
 

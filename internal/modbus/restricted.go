@@ -29,12 +29,17 @@ func (s restrictedSG05LP3) Read(ctx context.Context) (telemetry.Measurements, er
 	// Start empty: new fields must never become visible just because a decoder
 	// learned to populate them. No relay means unknown grid, not an open relay.
 	out := telemetry.Measurements{
-		LoadW:          m.LoadW,
-		BatteryPercent: m.BatteryPercent,
-		ChargeW:        m.ChargeW,
-		DischargeW:     m.DischargeW,
-		GridV:          m.GridV,
-		GridImportW:    m.GridImportW,
+		LoadW:               m.LoadW,
+		PhaseLoadW:          m.PhaseLoadW,
+		GridHz:              m.GridHz,
+		BatteryV:            m.BatteryV,
+		BatteryTemperatureC: m.BatteryTemperatureC,
+		BatteryA:            m.BatteryA,
+		BatteryPercent:      m.BatteryPercent,
+		ChargeW:             m.ChargeW,
+		DischargeW:          m.DischargeW,
+		GridV:               m.GridV,
+		GridImportW:         m.GridImportW,
 	}
 	if v := m.GridImportW; v.Quality == telemetry.Valid && !(v.Value > 0) {
 		// Only positive import has been compared. An explicit unsupported

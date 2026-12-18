@@ -15,6 +15,14 @@
       <default>true</default>
       <summary>Show charging and discharging arrows</summary>
     </key>
+    <key name="show-solar-generation" type="b">
+      <default>false</default>
+      <summary>Show solar generation</summary>
+    </key>
+    <key name="show-grid-export" type="b">
+      <default>false</default>
+      <summary>Show grid export</summary>
+    </key>
     <key name="notifications" type="b">
       <default>false</default>
       <summary>Enable grid notifications</summary>

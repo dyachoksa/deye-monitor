@@ -59,6 +59,8 @@ export class Stream {
             const tuple = unit === 'bool' ? relay : values[key] ?? ['unavailable', -1, 0];
             fields[key] = reading(tuple, unit, evaluated);
         }
+        if (values.BatteryTemperatureC)
+            fields.BatteryTemperatureC = reading(values.BatteryTemperatureC, '°C', evaluated);
         // Optional daemon evidence, not a measurement or a new primary grid state.
         const [quality, stamp, mask] = values.MissingPhaseMask ?? [];
         const missingPhases = health === 'online' && grid === 'voltage present, disconnected' &&

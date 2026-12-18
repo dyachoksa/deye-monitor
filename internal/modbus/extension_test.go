@@ -87,6 +87,10 @@ func startConsumer(t *testing.T, b *testbus.Bus) (func(cliRecord, string), func(
 					t.Fatalf("%s: GJS %+v vs CLI %+v", name, field, m)
 				}
 			}
+			// The restricted replay has a complete core, then a positive import.
+			if r.Source == "LIVE:SG05LP3" && r.Health == "online" && view.Warning != "" {
+				t.Fatalf("#%s: unexpected live warning %q", r.Sequence, view.Warning)
+			}
 			if sim || r.Source == "LIVE:SG05LP3" {
 				var soc any
 				marker := ""

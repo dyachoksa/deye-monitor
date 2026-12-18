@@ -26,6 +26,7 @@ var measurementFields = []struct{ group, key, label, unit string }{
 	{"Battery", "BatteryPercent", "SOC", "%"},
 	{"Battery", "BatteryV", "Voltage", "V"},
 	{"Battery", "BatteryA", "Current", "A"},
+	{"Battery", "BatteryTemperatureC", "Temperature", "°C"},
 	{"Battery", "ChargeW", "Charge", "W"},
 	{"Battery", "DischargeW", "Discharge", "W"},
 	{"Solar", "SolarW", "Generation", "W"},
@@ -54,7 +55,10 @@ func timestampMS(ms int64) *int64 {
 func measurements(s protocol.Snapshot) map[string]measurement {
 	values := make(map[string]measurement, len(measurementFields))
 	for _, field := range measurementFields {
-		n := s.Values[field.key]
+		n, present := s.Values[field.key]
+		if field.key == "BatteryTemperatureC" && !present {
+			continue
+		}
 		m := measurement{n.Value, field.unit, n.Quality, timestampMS(n.AtMS)}
 		if field.key == "RelayClosed" {
 			m = measurement{s.Relay.Value, field.unit, s.Relay.Quality, timestampMS(s.Relay.AtMS)}
@@ -132,6 +136,9 @@ func render(out io.Writer, e client.Event, watch, verbose, asJSON bool) error {
 		fmt.Fprintf(&b, "Owner: %s | Published: %s | Evaluated: %s\n", e.Owner, formatMS(s.PublishedMS), formatMS(s.AtMS))
 		group := ""
 		for _, field := range measurementFields {
+			if _, present := values[field.key]; !present {
+				continue
+			}
 			if group != field.group {
 				group = field.group
 				fmt.Fprintf(&b, "%s:\n", group)

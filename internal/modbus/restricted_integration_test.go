@@ -15,8 +15,8 @@ import (
 	"sdyachok.dev/deye-monitor/internal/testbus"
 )
 
-// Replay the first core/exchange pair from the alternating trial with actual
-// FC03 framing and pacing, but no device socket or notification delivery.
+// Combine separate detail and alternating samples on a synthetic timeline
+// with actual FC03 framing and pacing, but no device socket or notification delivery.
 func TestRestrictedSG05LP3Clients(t *testing.T) {
 	bin := buildCLI(t)
 	b := testbus.New(t)
@@ -36,9 +36,9 @@ func TestRestrictedSG05LP3Clients(t *testing.T) {
 	absent()
 	core := append([]exchangeStep(nil), coreSteps...)
 	core[1].reply = "00020000000901030608a308a00886"
-	core[2].reply = "000300000005010302011d"
-	core[4].reply = "0005000000050103020064"
-	core[5].reply = "0006000000050103020073"
+	core[2].reply = "00030000000b0103080102004d0000014c"
+	core[4].reply = "00050000000901030604a415210064"
+	core[5].reply = "000600000007010304007100d5"
 	exchange := append([]exchangeStep(nil), gridSteps...)
 	exchange[1].reply = "00020000000901030608a2089c0898"
 	exchange[3].reply = "000400000005010302011b"
@@ -74,15 +74,25 @@ func TestRestrictedSG05LP3Clients(t *testing.T) {
 			if r.Health != "online" {
 				t.Fatal(r.Health)
 			}
-			want = map[string]float64{"BatteryPercent": 100, "ChargeW": 0, "DischargeW": 115, "LoadW": 285, "GridV1": 221.1, "GridV2": 220.8, "GridV3": 218.2}
+			want = map[string]float64{
+				"BatteryTemperatureC": 18.8, "BatteryPercent": 100, "BatteryV": 54.09, "BatteryA": 2.13, "ChargeW": 0, "DischargeW": 113,
+				"LoadW": 332, "PhaseLoadW1": 258, "PhaseLoadW2": 77, "PhaseLoadW3": 0,
+				"GridV1": 221.1, "GridV2": 220.8, "GridV3": 218.2,
+			}
 		}
 		if seq == "2" {
+			for _, key := range []string{"BatteryV", "BatteryPercent"} {
+				if !reflect.DeepEqual(r.Measurements[key].Observed, r.Measurements["BatteryTemperatureC"].Observed) {
+					t.Fatalf("%s and temperature did not share a receipt", key)
+				}
+			}
 			first = r
 		}
 		if seq == "3" {
 			want["GridImportW"] = 283
+			want["GridHz"] = 49.95
 			want["GridV1"], want["GridV2"], want["GridV3"] = 221, 220.4, 220
-			for _, field := range []string{"LoadW", "BatteryPercent", "ChargeW", "DischargeW"} {
+			for _, field := range []string{"LoadW", "PhaseLoadW1", "PhaseLoadW2", "PhaseLoadW3", "BatteryPercent", "BatteryTemperatureC", "BatteryV", "BatteryA", "ChargeW", "DischargeW"} {
 				if !reflect.DeepEqual(first.Measurements[field], r.Measurements[field]) {
 					t.Fatalf("exchange refreshed %s", field)
 				}

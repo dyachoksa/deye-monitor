@@ -21,10 +21,10 @@ type exchangeStep struct{ request, reply string }
 var coreSteps = []exchangeStep{
 	{"000100000006010302280001", "000100000005010302000d"},
 	{"000200000006010302560003", "000200000009010306081e08580851"},
-	{"0003000000060103028d0001", "000300000005010302028a"},
-	{"000400000006010302930001", "0004000000050103020000"},
-	{"0005000000060103024c0001", "000500000005010302005c"},
-	{"0006000000060103024e0001", "000600000005010302f612"},
+	{"0003000000060103028a0004", "00030000000b010308006400c8015e028a"},
+	{"000400000006010302900004", "00040000000b0103080000000000000000"},
+	{"0005000000060103024a0003", "00050000000901030604a41400005c"},
+	{"0006000000060103024e0002", "000600000007010304f612ec9b"},
 }
 
 var gridSteps = []exchangeStep{
@@ -32,6 +32,7 @@ var gridSteps = []exchangeStep{
 	{"000300000006010302b20001", "0003000000050103020000"},
 	{"000400000006010302710001", "0004000000050103020ab6"},
 	{"000500000006010302b20001", "0005000000050103020000"},
+	{"000600000006010302610001", "0006000000050103021383"},
 }
 
 func scriptedDial(t *testing.T, steps []exchangeStep) dialFunc {
@@ -102,7 +103,7 @@ func TestSG05LP3PacedService(t *testing.T) {
 		err = svc.Run(ctx, func(pub daemon.Publication) error {
 			slot := int(pub.Sequence) - 2
 			f := pub.Frame
-			if f.At != at([]int{5, 14, 23, 35, 44, 51, 60, 75, 84}[slot]) || f.Change.To != "" || f.Source != src.ID() || f.GridExportW.Quality != telemetry.Unavailable || f.SolarW.Quality != telemetry.Unavailable {
+			if f.At != at([]int{5, 15, 23, 35, 45, 51, 60, 75, 85}[slot]) || f.Change.To != "" || f.Source != src.ID() || f.GridExportW.Quality != telemetry.Unavailable || f.SolarW.Quality != telemetry.Unavailable {
 				t.Fatal(slot, f)
 			}
 			if slot == 5 || slot == 6 {
@@ -176,7 +177,7 @@ func TestRestrictedSG05LP3Recovery(t *testing.T) {
 		err = svc.Run(ctx, func(pub daemon.Publication) error {
 			f := pub.Frame
 			i := int(pub.Sequence) - 2
-			if i < 0 || i >= 9 || pub.Published != at([]int{5, 14, 25, 67, 76, 85, 92, 107, 116}[i]) {
+			if i < 0 || i >= 9 || pub.Published != at([]int{5, 15, 25, 67, 77, 85, 92, 107, 117}[i]) {
 				t.Fatalf("unexpected publication %d at %v", pub.Sequence, time.Since(start))
 			}
 			if f.Source != src.ID() || f.Grid != telemetry.Unknown || f.RelayClosed.Quality != telemetry.Unavailable || f.Change != (telemetry.Transition{}) {
@@ -198,6 +199,24 @@ func TestRestrictedSG05LP3Recovery(t *testing.T) {
 				}
 			case 8:
 				gridImport = telemetry.Sample(2742., at(114))
+			}
+			var frequency telemetry.Reading[float64]
+			switch i {
+			case 1, 2:
+				frequency = telemetry.Sample(49.95, at(15))
+			case 4, 5, 6, 7:
+				frequency = telemetry.Sample(49.95, at(77))
+				if i == 7 {
+					frequency.Quality = telemetry.Stale
+				}
+			case 8:
+				frequency = telemetry.Sample(49.95, at(117))
+			}
+			if f.GridHz != frequency || f.PhaseLoadW[2] != telemetry.Sample(350., load.At) ||
+				f.BatteryTemperatureC != telemetry.Sample(18.8, load.At.Add(2*time.Second)) ||
+				f.BatteryV != telemetry.Sample(51.2, load.At.Add(2*time.Second)) ||
+				f.BatteryA != telemetry.Sample(-49.65, load.At.Add(3*time.Second)) {
+				t.Fatal(i, f.GridHz, f.PhaseLoadW, f.BatteryTemperatureC, f.BatteryV, f.BatteryA)
 			}
 			if f.Health != health || f.LoadW != load || f.GridImportW != gridImport {
 				t.Fatal(i, f.Health, f.LoadW, f.GridImportW)

@@ -33,15 +33,20 @@ func (c sg05lp3Cycle) measurements() telemetry.Measurements {
 		m.ChargeW = telemetry.Sample(max(-watts, 0), power.at)
 		m.DischargeW = telemetry.Sample(max(watts, 0), power.at)
 	}
-	// Only a zero high word and nonnegative signed low word have evidence.
-	// The two reads are not atomic; use the older receipt for freshness.
-	lo, hi := c[653], c[659]
+	m.LoadW = loadPair(c[653], c[659])
+	return m
+}
+
+// Only a zero high word and nonnegative signed low word have evidence.
+// The two reads are not atomic; use the older receipt for freshness.
+func loadPair(lo, hi sg05lp3Payload) telemetry.Reading[float64] {
+	word := binary.BigEndian.Uint16
 	if len(lo.data) == 2 && len(hi.data) == 2 && !hi.at.Before(lo.at) {
 		if watts := int16(word(lo.data)); watts >= 0 && word(hi.data) == 0 {
-			m.LoadW = telemetry.Sample(float64(watts), lo.at)
+			return telemetry.Sample(float64(watts), lo.at)
 		}
 	}
-	return m
+	return telemetry.Reading[float64]{}
 }
 
 // The separate grid trial sampled 690 twice. A map keyed only by offset
@@ -74,18 +79,19 @@ func (c sg05lp3Cycle) capture(offset, count uint16) block {
 
 func sg05lp3Core() [6]block {
 	c := sg05lp3Cycle{}
-	return [6]block{c.capture(552, 1), c.capture(598, 3), c.capture(653, 1), c.capture(659, 1), c.capture(588, 1), c.capture(590, 1)}
+	return [6]block{c.capture(552, 1), c.capture(598, 3), c.captureWords(650, 4), c.captureWords(656, 4), c.captureWords(586, 3), c.captureWords(590, 2)}
 }
 
-func sg05lp3Grid() [5]block {
+func sg05lp3Grid() [6]block {
 	c := sg05lp3Cycle{}
 	var g sg05lp3Exchange
-	return [5]block{c.capture(552, 1), c.capture(598, 3),
+	return [6]block{c.capture(552, 1), c.capture(598, 3),
 		{690, 1, func(_ *telemetry.Measurements, data []byte, at time.Time) { g.before = sg05lp3Payload{data, at} }},
 		{625, 1, func(_ *telemetry.Measurements, data []byte, at time.Time) { g.low = sg05lp3Payload{data, at} }},
 		{690, 1, func(m *telemetry.Measurements, data []byte, at time.Time) {
 			g.after = sg05lp3Payload{data, at}
 			m.GridImportW = g.gridImport()
 		}},
+		gridFrequency(),
 	}
 }

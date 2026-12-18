@@ -59,7 +59,7 @@ func (s *transport) acquire(ctx context.Context, dial dialFunc, blocks []block, 
 	if err != nil || !allowed || addr.Port() == 0 || s.unit == 0 || s.unit > 247 || s.now == nil || dial == nil {
 		return m, 0, errors.New("unsupported Modbus configuration")
 	}
-	if (!paced && len(blocks) != 2) || (paced && len(blocks) != 5 && len(blocks) != 6) {
+	if (!paced && len(blocks) != 2) || (paced && len(blocks) != 6) {
 		return m, 0, errors.New("unexpected Modbus plan size")
 	}
 	for _, b := range blocks {

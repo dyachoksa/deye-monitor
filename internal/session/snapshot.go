@@ -63,6 +63,9 @@ func encode(p daemon.Publication) Snapshot {
 			"SolarW":         number(f.SolarW),
 		},
 	}
+	if f.BatteryTemperatureC.Quality != telemetry.Unavailable {
+		s.Values["BatteryTemperatureC"] = number(f.BatteryTemperatureC)
+	}
 	if mask := f.MissingPhaseMask; mask != 0 {
 		s.Values[protocol.MissingPhaseMask] = Number{Quality: "valid", AtMS: s.AtMS, Value: float64(mask)}
 	}

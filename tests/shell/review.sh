@@ -114,6 +114,13 @@ start startup
 probe focus
 probe key:space
 probe connected 2
+"${settings[@]}" set "$schema" show-solar-generation true
+probe solar-only 2
+"${settings[@]}" set "$schema" show-grid-export true
+probe both-flows 2
+"${settings[@]}" reset "$schema" show-solar-generation
+probe export-only 2
+"${settings[@]}" reset "$schema" show-grid-export
 probe key:End
 probe bottom 2
 probe key:Home

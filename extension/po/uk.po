@@ -83,14 +83,23 @@ msgstr "Заряджання"
 msgid "Discharging"
 msgstr "Розряджання"
 
-msgid "Snapshot"
-msgstr "Знімок даних"
+msgid "Last updated at"
+msgstr "Останнє оновлення"
 
-msgid "Evaluation time"
-msgstr "Час оцінювання"
+msgid "Temperature"
+msgstr "Температура"
 
-msgid "Sequence"
-msgstr "Порядковий номер"
+msgid "Menu"
+msgstr "Меню"
+
+msgid "Choose which additional readings to display."
+msgstr "Виберіть додаткові показники для відображення."
+
+msgid "Show solar generation"
+msgstr "Показувати сонячну генерацію"
+
+msgid "Show grid export"
+msgstr "Показувати віддачу в мережу"
 
 msgid "W"
 msgstr "Вт"
@@ -107,8 +116,6 @@ msgstr "Гц"
 msgid "A"
 msgstr "А"
 
-msgid "{number} s"
-msgstr "{number} с"
 
 msgid "{number}%"
 msgstr "{number}%"
@@ -158,11 +165,6 @@ msgstr "Дані застаріли"
 msgid "Rejected"
 msgstr "Відхилено"
 
-msgid "{value} · retained {age}"
-msgstr "{value} · збережено {age} тому"
-
-msgid "{value} · age {age}"
-msgstr "{value} · давність: {age}"
 
 
 msgid "Waiting for data"

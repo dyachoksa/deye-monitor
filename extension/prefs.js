@@ -82,6 +82,10 @@ export default class Preferences extends ExtensionPreferences {
         threshold.subtitle = _('Show a warning at or below this charge unless charging.');
         add(panel, 'low-battery-threshold', threshold, battery);
 
+        const menu = group(_('Menu'), _('Choose which additional readings to display.'));
+        add(menu, 'show-solar-generation', new Adw.SwitchRow({title: _('Show solar generation')}));
+        add(menu, 'show-grid-export', new Adw.SwitchRow({title: _('Show grid export')}));
+
         const alerts = group(_('Notifications'), _('Enable notifications to choose which confirmed changes to report.'));
         const enabled = add(alerts, 'notifications', new Adw.SwitchRow({title: _('Enable grid notifications')}));
         add(alerts, 'notify-outage', new Adw.SwitchRow({title: _('Grid unavailable')}), enabled);

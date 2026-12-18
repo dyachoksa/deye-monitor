@@ -40,18 +40,18 @@ Relay interpretation is excluded from normal builds. The two-block loopback guar
 
 ## Alternating acquisition plans
 
-The private [paced executor](../internal/modbus/paced.go) and [transport](../internal/modbus/source.go) share the existing MBAP validator. The [fixed plans](../internal/modbus/sg05lp3.go) serve the restricted live source and an injected [SIM fixture](../internal/modbus/sg05lp3_plan_test.go). Register 552 remains in the sampled prefix for framing and timing parity; its content is not interpreted in live builds. A separate [six-cycle hardware trial](hardware-validation.md#approved-alternating-trial-2026-12-17) validated all 33 replies using these plans in a temporary daemon build, not a selectable source.
+The private [paced executor](../internal/modbus/paced.go) and [transport](../internal/modbus/source.go) share the existing MBAP validator. The [fixed plans](../internal/modbus/sg05lp3.go) serve the restricted live source and an injected [SIM fixture](../internal/modbus/sg05lp3_plan_test.go). Register 552 remains in the sampled prefix for framing and timing parity; its content is not interpreted in live builds. A separate [six-cycle hardware trial](hardware-validation.md#approved-alternating-trial-2026-12-17) validated 33 replies with the earlier, narrower plans. The [additional comparison](hardware-validation.md#additional-measurement-comparison-2026-12-18) sampled the new blocks separately. The combined schedule below has been verified offline only.
 
 | Plan | FC03 requests in order (decimal wire offsets) | Normal cadence |
 | --- | --- | --- |
-| Core | 552, 598–600, 653, 659, 588, 590 | First and every other slot |
-| Exchange | 552, 598–600, 690, 625, 690 | Next slot after a complete core read with usable load |
+| Core | 552, 598–600, 650–653, 656–659, 586–588, 590–591 | First and every other slot |
+| Exchange | 552, 598–600, 690, 625, 690, 609 | Next slot after a complete core read with usable load |
 
-Only 598–600 is a contiguous three-word read. Every other request reads one word. No gap filling or speculative reads. Load precedes battery in this design, unlike the original hardware trial. The two plans each start with relay and all three phases; they are not two concurrent schedulers.
+Each range denotes one contiguous request. Both plans use six requests. Grid frequency follows the import bracket so its failure cannot discard a completed import. No gap filling or speculative reads. Load precedes battery in this design, unlike the original hardware trial. The two plans each start with relay and all three phases; they are not two concurrent schedulers.
 
 - The paced daemon starts slots at least 10 s apart. The adapter spaces request starts at least 1 s apart and limits the dial and each request to 3 s or the remaining overall deadline, whichever is shorter. The full attempt, including waits, is capped at 8 s. Cancellation interrupts spacing or blocked I/O and discards the cycle.
 - Failure before both initial replies validate returns a failed acquisition. Never publish a fresh relay by itself against cached phase values after a failed phase read. After both replies, a later wire failure stops the plan, preserving complete fields only. The processor treats this as online partial data. Repeated partial reads can starve exchange; old import still expires.
-- Each attempt builds fresh decoder state. An incomplete load pair or inconsistent exchange bracket cannot refresh the respective timestamp. Retain earlier values only through the processor. At normal cadence relay and phases refresh about every 10 s, load, battery and import about every 20 s. These are independently timed samples, not a simultaneous power balance. Freshness remains 30 s per field.
+- Each attempt builds fresh decoder state. An incomplete load pair or inconsistent exchange bracket cannot refresh the respective timestamp. Retain earlier values only through the processor. At normal cadence relay and phases refresh about every 10 s, total and phase loads, battery, import and grid frequency about every 20 s. These are independently timed samples, not a simultaneous power balance. Freshness remains 30 s per field.
 - After exchange, a failed or incomplete core attempt, or a gap of at least two nominal slots since core start, prioritize core. There is no retry inside a slot. Backoff and recovery remain daemon responsibilities.
 
 [Wire tests](../internal/modbus/paced_test.go) run `NewPacedPolling` with the unscaled schedule under virtual time. They check literal requests and timestamps, reject non-loopback configuration, interrupt pacing and blocked reads, preserve good fields after a later exception and verify aging, backoff and core-first recovery. The independent [client replay](hardware-validation.md#private-bus-sg05lp3-replay) tests display and alert decisions without a transport. Neither enables a hardware profile or production notifications.
@@ -60,11 +60,31 @@ Only 598–600 is a contiguous three-word read. Every other request reads one wo
 
 The private [SG05LP3 filter](../internal/modbus/restricted.go) sits between the candidate source and the shared processor. The live constructor returns only this filtered path. It preserves source identity, transport errors and original receipt times. It starts with an empty measurement set, so adding a decoder field cannot silently expose it to clients.
 
-- Pass through inverter-visible load, SOC, L1–L3 grid voltages and positive import. A missing block ages independently. A decoded zero or negative import is explicitly invalid in this restricted path, not evidence of a verified zero, export or outage. This supersedes a prior positive value rather than displaying it as current. The unrestricted synthetic replay still exercises valid zero flow.
+- Pass through inverter-visible total and phase loads, SOC, battery temperature, voltage and signed current, L1–L3 grid voltages, grid frequency and positive import. A missing block ages independently. A decoded zero or negative import is explicitly invalid in this restricted path, not evidence of a verified zero, export or outage. This supersedes a prior positive value rather than displaying it as current. The unrestricted synthetic replay still exercises valid zero flow.
 - Omit the relay. The daemon therefore evaluates grid as unknown, even with three zero voltages. No grid transition or alert can be confirmed. This is separate from the provisional relay hypothesis tested in the unrestricted replay.
 - Pass through both battery power magnitudes from register 590 with the same receipt time. The [full-SOC comparison](hardware-validation.md#approved-battery-pairs-2026-12-17) supports discharge even at 100% SOC. Do not apply an idle threshold or infer grid state from battery direction. Export, PV and all other unlisted fields remain unavailable.
 
 The [restricted integration test](../internal/modbus/restricted_integration_test.go) uses the real pacing intervals, in-memory FC03 frames and a private bus. It verifies the compiled CLI and recording GJS client together. It exercises the live constructor with an injected in-memory dialer, never the physical network.
+
+## Additional SG05LP3 readings under review
+
+The [detail decoder](../internal/modbus/sg05lp3_details.go) supplies the grouped core readings and exchange frequency. It uses the existing six-request FC03 transport in [synthetic wire tests](../internal/modbus/sg05lp3_details_test.go) and a [private-bus client comparison](../internal/modbus/sg05lp3_details_integration_test.go). No new D-Bus fields are needed. The [one-shot comparison](hardware-validation.md#additional-measurement-comparison-2026-12-18) returned six replies. The owner confirmed the readings approximately. Another physical read requires fresh approval.
+
+Candidate decimal offsets from [V105.1, pp. 32–37](https://github.com/user-attachments/files/16798469/MODBUS.RTU.V105.1-20231006.pdf) and the [pinned three-phase community definition](https://github.com/davidrapan/ha-solarman/blob/84982c5be1cda2c9642d87dd37e2bffd4aef6b83/custom_components/solarman/inverter_definitions/deye_p3.yaml), not verified firmware behavior:
+
+| FC03 block | Comparison only |
+| --- | --- |
+| 552 | Raw relay flags; no relay publication or grid decision. |
+| 609 | Grid-side frequency, unsigned × 0.01 Hz per the community definition, not load frequency 655 or a configured setpoint. |
+| 650–653 then 656–659 | L1, L2, L3 and total active load consumption in W, corresponding low and high words six offsets apart. Not UPS output or inferred shares of total. Require zero high word and nonnegative signed low word for each pair; timestamp each from the first block. |
+| 587–588 | Battery 1 voltage × 0.01 V (low-voltage hypothesis, not the 0.1 V high-voltage scale) and SOC %. |
+| 590–591 | Signed battery power W and signed battery 1 current × 0.01 A. Check positive discharge and negative charge independently; do not compute current from power. |
+
+The two load blocks are not atomic. Missing pairs cannot refresh old samples. The display comparison supports the observed scales and positive discharge sign. Charging current direction, nonzero L3 load, measurement boundary, sentinel codes and frequency with absent input remain unverified. Solar and export are outside this comparison. The normal daemon retains its existing publication allowlist.
+
+## Battery temperature
+
+[V105.1 p. 32](https://github.com/user-attachments/files/16798469/MODBUS.RTU.V105.1-20231006.pdf) identifies battery 1 temperature at 586, range 0–3000, resolution 0.1 °C. The [pinned community definition](https://github.com/davidrapan/ha-solarman/blob/84982c5be1cda2c9642d87dd37e2bffd4aef6b83/custom_components/solarman/inverter_definitions/deye_p3.yaml) suggests subtracting 1000 before dividing by 10. The owner confirmed 18.8 °C in a separate [one-shot comparison](hardware-validation.md#battery-temperature-sample-2026-12-18). The live adapter rejects raw values above 3000 and converts to a signed integer before subtracting 1000. It publishes `BatteryTemperatureC` from the same reply as voltage and SOC. Sensor location and absent-sensor codes remain unknown.
 
 ## Mapping and fixture provenance
 

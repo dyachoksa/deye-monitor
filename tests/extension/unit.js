@@ -74,7 +74,17 @@ const numbers = Object.keys(zero.fields).filter(key => key !== 'RelayClosed');
 const poll = view({source: 'MODBUS-TCP', at: wall, relay: ['valid', wall, true],
     values: Object.fromEntries(numbers.map(key => [key, ['valid', wall - 30, 0]]))});
 equal(poll.warning, null);
-equal(poll.fields.LoadW.text, '0 W · age 0.03 s');
+equal(poll.fields.LoadW.text, '0 W');
+const clock = new Intl.DateTimeFormat('en-US', {timeStyle: 'medium'});
+equal(poll.time, clock.format(wall));
+equal(zero.time, clock.format(zero.published));
+const oldReading = view({source: 'LIVE:SG05LP3', at: wall, health: 'communication lost',
+    relay: ['unavailable', -1, false], values: {LoadW: ['stale', wall - 40000, 0],
+        BatteryTemperatureC: ['stale', wall - 35000, 24]}});
+equal(oldReading.time, clock.format(wall - 35000));
+equal(oldReading.fields.BatteryTemperatureC.text, 'Expired');
+equal(view({values: {BatteryTemperatureC: ['valid', 0, -1.2]}}).fields.BatteryTemperatureC.text, '-1.2 °C');
+equal(zero.fields.BatteryTemperatureC, undefined);
 equal(poll.sim, false);
 const empty = {health: '', at: -1, grid: 'unknown', values: {}, relay: ['unavailable', -1, true]};
 equal(view(empty).status, 'Waiting for data');
@@ -108,7 +118,7 @@ equal(v.warning, 'partial');
 equal(v.panel, '1.20 kW');
 equal(v.percent, '—');
 equal(v.marker, null);
-equal(v.fields.LoadW.text, '1,200 W · retained 20 s');
+equal(v.fields.LoadW.text, '1,200 W');
 equal(v.fields.GridV1.age, 1000);
 equal(v.fields.BatteryPercent.text, 'Expired');
 equal(v.fields.BatteryPercent.current, null);
@@ -137,6 +147,31 @@ equal(lost.icon, 'logger-offline');
 equal(presenter.view({state: 'absent'}).icon, 'service-unavailable');
 equal(presenter.view({state: 'absent'}).percent, '—');
 const valid = value => ['valid', 0, value];
+const liveCore = {LoadW: valid(332), PhaseLoadW1: valid(258), PhaseLoadW2: valid(77), PhaseLoadW3: valid(0),
+    BatteryTemperatureC: valid(18.8), BatteryPercent: valid(100), BatteryV: valid(54.09),
+        BatteryA: valid(2.13), ChargeW: valid(0),
+    DischargeW: valid(113), GridV1: valid(221), GridV2: valid(220), GridV3: valid(219)};
+const liveSnapshot = {source: 'LIVE:SG05LP3', at: 10000, grid: 'unknown',
+    values: liveCore, relay: ['unavailable', -1, false]};
+equal(view(liveSnapshot).status, 'Online');
+equal(view(liveSnapshot).gridText, 'Connection unknown');
+equal(view(liveSnapshot).fields.PhaseLoadW3.current, 0);
+equal(view(liveSnapshot).fields.BatteryA.current, 2.13);
+equal(view(liveSnapshot).fields.BatteryTemperatureC.text, '18.8 °C');
+const olderCore = {...liveCore};
+delete olderCore.BatteryTemperatureC;
+equal(view({...liveSnapshot, values: olderCore}).status, 'Online');
+for (const [quality, warning] of [['valid', null], ['invalid', 'partial'], ['stale', 'partial']])
+    equal(view({...liveSnapshot, values: {...liveCore, GridHz: [quality, 0, 49.95]}}).warning, warning);
+equal(view(liveSnapshot).fields.RelayClosed.text, '—');
+equal(view({...liveSnapshot, source: 'SIM:test'}).warning, 'partial');
+for (const key of Object.keys(liveCore)) {
+    for (const quality of ['invalid', 'unavailable', 'stale'])
+        equal(view({...liveSnapshot, values: {...liveCore, [key]: [quality, 0, 0]}}).warning, 'partial');
+}
+for (const [quality, warning] of [['valid', null], ['invalid', null], ['stale', 'partial']])
+    equal(view({...liveSnapshot, values: {...liveCore, GridImportW: [quality, 0, 283]}}).warning, warning);
+equal(view({...liveSnapshot, health: 'communication lost'}).warning, 'lost');
 const waiting = 'voltage present, disconnected';
 for (const mask of [valid(0), valid(7), valid(1.5), ['valid', -1, 1], ['stale', 0, 2]])
     equal(view({grid: waiting, values: {MissingPhaseMask: mask}}).icon, 'grid-waiting');
@@ -312,7 +347,7 @@ for (const value of [-1, 0, 100, 101])
     equal(schema.get_key(threshold).range_check(new GLib.Variant('i', value)), value >= 0 && value <= 100);
 for (const key of ['show-battery', 'show-direction', 'notify-outage', 'notify-voltage', 'notify-reconnected'])
     equal(settings.get_boolean(key), true);
-for (const key of ['notifications', 'notify-simulation'])
+for (const key of ['notifications', 'notify-simulation', 'show-solar-generation', 'show-grid-export'])
     equal(settings.get_boolean(key), false);
 const outage = 'grid unavailable';
 const disconnected = 'disconnected, cause unknown';

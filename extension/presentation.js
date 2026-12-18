@@ -1,3 +1,8 @@
+// Import is positive-only. Frequency first appears on the exchange poll.
+const liveReadings = new Set(['LoadW', 'PhaseLoadW1', 'PhaseLoadW2', 'PhaseLoadW3',
+    'BatteryPercent', 'BatteryTemperatureC', 'BatteryV', 'BatteryA', 'ChargeW', 'DischargeW',
+        'GridV1', 'GridV2', 'GridV3']);
+
 // Named placeholders let translations move units, ages and entire clauses.
 function format(pattern, values) {
     return pattern.replace(/\{(\w+)\}/g, (_, key) => values[key]);
@@ -12,7 +17,8 @@ export class Presenter {
         this._watts = numbers({maximumFractionDigits: 0});
         this._kw = numbers({minimumFractionDigits: 2, maximumFractionDigits: 2});
         this._small = numbers({maximumSignificantDigits: 2, notation: 'scientific'});
-        this._units = {W: _('W'), kW: _('kW'), V: _('V'), Hz: _('Hz'), A: _('A')};
+        this._clock = new Intl.DateTimeFormat(locale, {timeStyle: 'medium'});
+        this._units = {W: _('W'), kW: _('kW'), V: _('V'), Hz: _('Hz'), A: _('A'), '°C': '°C'};
         this._grids = new Map([
             ['connected', [_('Connected'), 'grid-connected']],
             ['grid unavailable', [_('Grid unavailable'), 'grid-unavailable']],
@@ -29,10 +35,6 @@ export class Presenter {
         };
     }
 
-    _seconds(ms) {
-        const _ = this._;
-        return format(_('{number} s'), {number: this._number.format(ms / 1000)});
-    }
 
     _value(value, unit, formatter = this._number) {
         const _ = this._;
@@ -53,9 +55,9 @@ export class Presenter {
         return this._value(watts, 'W', watts < 1 ? this._number : this._watts);
     }
 
-    _field(field, sim) {
+    _field(field) {
         const _ = this._;
-        const {value, unit, quality, age} = field;
+        const {value, unit, quality} = field;
         const current = quality === 'valid' ? value : null;
         let text;
         if (quality === 'stale')
@@ -64,12 +66,8 @@ export class Presenter {
             text = _('Rejected');
         else if (current === null)
             text = '—';
-        else {
+        else
             text = this._value(current, unit, unit === 'A' ? this._amps : this._number);
-            if (age > 0)
-                text = format(sim ? _('{value} · retained {age}') : _('{value} · age {age}'),
-                                    {value: text, age: this._seconds(age)});
-        }
         return {...field, current, text};
     }
 
@@ -109,10 +107,17 @@ export class Presenter {
         const sim = source.startsWith('SIM:');
         const fields = {};
         let partial = false;
+        let latest = null;
         for (const [key, field] of Object.entries(snapshot.fields)) {
-            fields[key] = this._field(field, sim);
+            fields[key] = this._field(field);
+            if (field.value !== null && (latest === null || field.observed > latest))
+                latest = field.observed;
             // A wall-clock observation can predate evaluation within the same poll.
-            partial ||= field.quality !== 'valid' || (sim && field.age > 0);
+            if (source === 'LIVE:SG05LP3')
+                partial ||= field.quality === 'stale' || (key === 'GridHz' && field.quality === 'invalid') ||
+                                    (liveReadings.has(key) && field.quality !== 'valid');
+            else
+                partial ||= field.quality !== 'valid' || (sim && field.age > 0);
         }
         let [gridText, icon] = this._grids.get(grid) ?? this._grids.get('unknown');
         if (!health)
@@ -130,7 +135,9 @@ export class Presenter {
         const battery = this._battery(fields, threshold, direction);
         const status = !health ? _('Waiting for data') : warning === 'lost' ? _('Communication lost') :
             partial ? _('Online, partial data') : _('Online');
-        const time = evaluated === null ? '—' : sim ? this._seconds(evaluated) : this._number.format(evaluated);
+        // SIM observation times are virtual offsets, not Unix timestamps.
+        const updated = latest !== null && sim ? published : latest;
+        const time = updated === null || updated > 8640000000000000 ? '—' : this._clock.format(updated);
         const description = format(showBattery ?
             _('Deye Monitor, {source}, {status}, {grid}, load {load}, battery {battery}') :
             _('Deye Monitor, {source}, {status}, {grid}, load {load}'),

@@ -65,7 +65,7 @@ The voltage criteria and relay interpretation depend on the verified device prof
 
 The proposed starting values are a five-second polling interval, a freshness limit of three missed intervals and two consecutive consistent measurements to confirm a transition for notification purposes. These values can be tuned after observing the logger.
 
-- **Partial data.** If battery telemetry expires, the extension can still display fresh load power. A stale value becomes a dash on the panel. The menu may retain the last known value with its age and a stale label.
+- **Partial data.** If battery telemetry expires, the extension can still display fresh load power. A stale value becomes a dash on the panel. The menu may retain the last known value with a stale label. One timestamp shows the latest update for the menu.
 - **Lost telemetry.** The service increases the delay between failed attempts and resumes normal polling on recovery. Data continues to age during retries. The extension reports communication loss separately from a power outage.
 - **Recovery and resume.** After a gap or system sleep, clients wait for fresh evidence. The first valid snapshot establishes a baseline. The service cannot determine which transitions occurred during the gap.
 - **Alerts.** The service confirms transitions. The extension alone submits [enabled notifications](gnome-shell-extension.md#preferences-and-notifications), at most once per online live confirmation. An owner-scoped stream consumes sequence numbers even if muted. Getters, startup races, gaps, service changes and settings redraws cannot replay a confirmation. Voltage present and the relay closing are separate events. Both notifications and SIM permission default off.

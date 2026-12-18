@@ -22,14 +22,14 @@ Target and tested environment: GNOME Shell and `gnome-extensions` 51.2, GJS 1.90
 
 The packaged symbolic SVGs use filled outlines (Shell recolors fills, not strokes). Shapes remain distinguishable without color. The menu identifies partial data; the panel avoids long text badges. The accessible name includes source, health, grid, load and, when shown, battery. The panel uses locale-formatted whole W below 1,000 W and hundredths of kW above or at that boundary. Sub-watt values keep fractions, with scientific notation for very small nonzero values. The menu uses W, up to three decimals, not rounded panel kW. For example, `SIM 1.20 kW 65%` corresponds to `SIM:reference`, `Connected`, `1,200 W`, `65%` at sequence 2 in English.
 
-- **Overview:** full source, telemetry, grid, total active load, battery charge (%) and solar generation (W).
-- **Load by phase:** L1, L2, L3 active W. **Grid:** separate nonnegative import/export W, open/closed relay, L1/L2/L3 input V and Hz. The client applies no voltage thresholds.
-- **Battery:** V, signed A (positive discharge, negative charge), separate nonnegative charging and discharging W.
-- **Snapshot:** evaluation time (virtual seconds for simulation, Unix milliseconds for polling) and the service sequence. Compare the same sequence and service instance with `deye-monitor status --verbose`. The publication time in that command is Unix wall time, not the simulation clock.
+- **Overview:** full source, telemetry, grid, total active load, battery charge (%) and optional solar generation (W).
+- **Load by phase:** L1, L2, L3 active W. **Grid:** import and optional export (W), open/closed relay, L1/L2/L3 input V and Hz. The client applies no voltage thresholds.
+- **Battery:** V, signed A (positive discharge, negative charge), temperature in °C if supplied, separate nonnegative charging and discharging W.
+- **Last updated at:** local clock time of the newest usable or expired observation on the polling path. A failed poll does not advance it. Simulation uses the publication time because observation times are virtual. No readings means `—`. Use `deye-monitor status --verbose` for sequence, individual ages and diagnostic timestamps.
 
-[Loopback polling tests](modbus-tcp-adapter.md) compare the production GJS view model to CLI JSON, not rendered Shell pixels. For non-SIM snapshots a positive age alone does not imply partial data: sequential reads can finish milliseconds apart. The menu shows `age` instead of inferring retention.
+[Loopback polling tests](modbus-tcp-adapter.md) compare the production GJS view model to CLI JSON, not rendered Shell pixels. For `LIVE:SG05LP3`, **Online** requires valid total and per-phase load, three phase voltages, battery percentage, voltage, current, charge and discharge. Temperature must be valid when supplied; older snapshots can omit it. Zero load is valid, including on L3. Frequency first appears on the exchange cycle; waiting for that first sample does not cause a warning. The unverified relay and other unsupported readings stay blank without causing a permanent partial-data warning. Import is positive-only and optional; a stale reading still triggers the warning. Grid state remains unknown. For non-SIM snapshots a positive age alone does not imply partial data: sequential reads can finish milliseconds apart.
 
-Valid means current by the daemon's rules. `retained 5 s` means evaluated 5 seconds after that field was observed, not 5 seconds since opening the menu. Only the difference of those two snapshot timestamps is used. `0 s` is real; `-1` on the wire means missing. Missing fields show `—`, invalid fields `Rejected`, stale fields `Expired` without historical payload. Other fields remain independent. No ticking ages, local expiration or guessed playback state. A paused or completed simulator can be silent indefinitely.
+Valid means current by the daemon's rules. The single timestamp does not mean that every measurement was sampled together. Missing fields show `—`, invalid fields `Rejected`, stale fields `Expired` without historical payload. Other fields remain independent. No ticking ages, local expiration or guessed playback state. A paused or completed simulator can be silent indefinitely.
 
 Click the button, or use Ctrl+Alt+Tab to focus the top bar, move to the indicator and press Space. Scroll with the wheel, arrows, Page Up/Down or Home/End; Escape dismisses the menu. Information is not a set of clickable actions. Rows update in place even while open. Opening the menu does not request new data.
 
@@ -62,6 +62,8 @@ Tab through the controls, use Space to toggle or reset and the arrow keys to adj
 | `show-battery` | on | Top bar charge and warning. Off hides the battery group, not the menu readings, grid/link symbol, load or SIM. |
 | `show-direction` | on | Charge/discharge arrows. Hiding arrows does not turn charging into a low warning. |
 | `low-battery-threshold` | 15% | Inclusive 0–100, visual only. Both battery options depend on showing charge. |
+| `show-solar-generation` | off | Show solar generation in the menu. |
+| `show-grid-export` | off | Show export under Grid. Both menu switches work independently and do not enable new logger reads. Unsupported values show `—`. |
 | `notifications` | off | Master switch. While off, choices below are insensitive but retained. |
 | `notify-outage` | on | Confirmed **grid unavailable**: open relay, voltage absent on all inputs. |
 | `notify-voltage` | on | Confirmed **voltage present, disconnected**: at least one phase, relay open. No claim about other phases. |
@@ -119,7 +121,7 @@ The recording sink expects exactly one outage at #4, voltage at #6 and reconnect
 
 The separate [SG05LP3 private-bus replay](hardware-validation.md#private-bus-sg05lp3-replay) exercises the same GJS consumer against the compiled CLI using sanitized payloads and a paced in-memory source. Its SIM alerts occur at #5, #7 and #9. No alerts are expected on timeout, expiry, recovery or battery visibility redraw. This test is not a selectable desktop scenario.
 
-The [restricted replay](hardware-validation.md#restricted-integration-evidence) instead uses full-speed pacing and in-memory Modbus frames. The recording client must show 100% SOC with a discharge arrow for 115 W discharge, unknown grid and no alerts. It is distinct from the provisional relay replay above.
+The [restricted replay](hardware-validation.md#restricted-integration-evidence) instead uses full-speed pacing and in-memory Modbus frames. The recording client must show 100% SOC with a discharge arrow for 113 W discharge, 0 W on L3, 18.8 °C, 54.09 V and +2.13 A, followed by 49.95 Hz on exchange, unknown grid and no alerts. It is distinct from the provisional relay replay above.
 
 ### Actual Shell review
 
@@ -191,11 +193,11 @@ done
 | Sequence | Virtual time | Compare with the open menu and panel |
 | --- | --- | --- |
 | 1 | — | `SIM:reference`, waiting, no zero-filled data |
-| 2 | 0 s | 1.20 kW, connected, relay closed, 0 W import, 1,200 W solar, 65% |
+| 2 | 0 s | 1.20 kW, connected, relay closed, 0 W import, 1,200 W solar if enabled, 65% |
 | 3–4 | 5–10 s | Grid unavailable immediately, open, battery +24 A / 1,200 W discharge. Frequency retained from 0 s, hence Partial. CLI confirms only at #4. |
 | 5–6 | 15–20 s | Voltage present, still open. #6 confirms voltage return, not connection. |
 | 7–9 | 25–35 s | Closed and connected. #8 confirms once. |
-| 10–11 | 40–45 s | Link lost; connected, readings retained from 35 s with ages 5 and 10 s. |
+| 10–11 | 40–45 s | Link lost; connected, readings retained from 35 s, with ages available in verbose CLI output. |
 | 12–13 | 50–55 s | Link lost, dash, expired, connection unknown. No outage. |
 | 14–15 | 60–65 s | Fresh and connected; no new confirmation. Completed, no aging. |
 
