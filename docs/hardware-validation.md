@@ -160,7 +160,7 @@ The observed change is `0x0001 XOR 0x000D = 0x000C`. Either bit alone fits both 
 | --- | --- | --- | --- |
 | `0001` | 0 | 0 | Observed during reported outage |
 | `000D` | 1 | 1 | Observed after restoration |
-| `0005` | 1 | 0 | Synthetic locally; also observed in the [related SM2 dump](#public-sg05lp3-relay-evidence) with the GEN bit clear |
+| `0005` | 1 | 0 | Pair observed at [local restoration](#natural-grid-restoration-2026-12-18); full word only in the [related SM2 dump](#public-sg05lp3-relay-evidence) |
 | `0009` | 0 | 1 | Illustrative word; the [local recording](#natural-grid-loss-2026-12-18) captured this bit pair, not the full word |
 
 A naturally occurring mismatch requires an independent, time-aligned indication of actual grid connection and ideally Smart Load output status. Voltage return before closure could help test the timing, but voltage alone cannot identify either relay. If the flags never separate, seek a firmware-applicable vendor map rather than changing settings or inducing an outage. Any new reads require separate approval.
@@ -340,6 +340,21 @@ The owner supplied a passive recording from the SUN-12K-SG05LP3-EU and reported 
 At 18:30:08 local time (UTC+2) bit 2 was clear while bit 3 remained set. The three zero voltages were sampled about one second later. This distinguishes the flags on the monitored installation. Together with the owner report, prior connected comparisons, [protocol references](#relay-and-grid-exchange-review) and [SM2 evidence](#public-sg05lp3-relay-evidence), it supports using **552 bit 2** as the grid relay. The GEN flag alone does not establish physical Smart Load output. The earlier read gap was separate; its cause and exact duration are unknown.
 
 The [live allowlist](modbus-tcp-adapter.md#restricted-publication-boundary) now passes the relay to the existing grid evaluator. The [private-bus replay](../internal/modbus/restricted_integration_test.go) reconstructs the recorded bit pairs and phase voltages, with synthetic timing, other fields, repeated observations, voltage return and reconnection. It checks CLI and GJS parity and one recording-sink alert per confirmed change. The file does not establish physical switching times, two consecutive outage samples, restoration sequence, live banner delivery or thresholds near 10/180 V. No new logger access was needed.
+
+## Natural grid restoration (2026-12-18)
+
+The owner reported restored electricity and supplied a second recording. Its baseline starts a new segment, not evidence of continuous coverage since the first file. UTC receipts rounded to milliseconds:
+
+| Event | Relay time | Bit 2 | Bit 3 | Phase receipt | L1 / L2 / L3 (V) |
+| --- | --- | --- | --- | --- | --- |
+| Off-grid baseline | 16:41:19.627 | 0 | 1 | 16:41:20.641 | 0 / 0 / 0 |
+| GEN clears | 17:04:59.977 | 0 | 0 | 17:05:00.992 | 0 / 0 / 0 |
+| Grid closes | 17:31:30.656 | 1 | 0 | 17:31:31.662 | 211.7 / 207.0 / 213.3 |
+| GEN sets | 17:32:30.574 | 1 | 1 | 17:32:31.608 | 209.0 / 208.9 / 215.8 |
+
+**Relay identification closed for this installation.** All four bit pairs were observed locally. Bit 2 set with GEN clear and three energized inputs; bit 3 set about 60 seconds later without another grid change. This supports using bit 2 alone for relay closure. The interval is between samples, not a verified Smart Load timer. The cause of either GEN change, voltage return before closure, precise switching times and native alert delivery remain unverified.
+
+The [private-bus regression](../internal/modbus/restricted_integration_test.go) combines the two recorded sequences on a compressed synthetic timeline. It reconstructs only bits 2 and 3, repeats samples to exercise confirmation, and expects one outage and one reconnection alert, none for either GEN change. A separate synthetic scenario retains voltage-before-closure coverage. No new device reads or changes to the live mapping were needed.
 
 ## Private-bus SG05LP3 replay
 

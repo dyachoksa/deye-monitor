@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"reflect"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -134,11 +135,15 @@ func TestRestrictedSG05LP3Clients(t *testing.T) {
 	finish()
 }
 
-// The owner recorded bit pairs, not the full word. Reconstruct only bits 2/3.
-// The duplicate outage poll, return of voltage and reconnection are synthetic.
+// Recordings contain bit pairs, not the full word. Reconstruct only bits 2/3.
+type relayStep struct {
+	flags, phases     string
+	grid, from, alert string
+}
+
 type relayReplay struct {
 	ready chan struct{}
-	step  int
+	steps []relayStep
 }
 
 func (*relayReplay) ID() string { return "LIVE:SG05LP3" }
@@ -149,17 +154,15 @@ func (s *relayReplay) Read(ctx context.Context) (telemetry.Measurements, error) 
 		return telemetry.Measurements{}, ctx.Err()
 	case <-s.ready:
 	}
-	flags, phases := "000c", "084208650859" // 211.4 / 214.9 / 213.7 V
-	s.step++
-	switch s.step {
-	case 2, 3:
-		flags, phases = "0008", "000000000000"
-	case 4, 5:
-		flags = "0008"
+	if len(s.steps) == 0 {
+		<-ctx.Done()
+		return telemetry.Measurements{}, ctx.Err()
 	}
+	step := s.steps[0]
+	s.steps = s.steps[1:]
 	var m telemetry.Measurements
 	start := time.Now().Add(-500 * time.Millisecond)
-	data := [...]string{flags, phases, "0102004d0000014c", "0000000000000000", "04a415210064", "007100d5"}
+	data := [...]string{step.flags, step.phases, "0102004d0000014c", "0000000000000000", "04a415210064", "007100d5"}
 	for i, b := range sg05lp3Core() {
 		b.decode(&m, raw(data[i]), start.Add(time.Duration(i)*100*time.Millisecond))
 	}
@@ -167,26 +170,53 @@ func (s *relayReplay) Read(ctx context.Context) (telemetry.Measurements, error) 
 }
 
 func TestRestrictedRelayTransitions(t *testing.T) {
+	const connected, outage, voltage = "connected", "grid unavailable", "voltage present, disconnected"
+	const before, zero = "084208650859", "000000000000"
+	t.Run("synthetic voltage before closure", func(t *testing.T) {
+		testRelaySteps(t, []relayStep{
+			{"000c", before, connected, "", ""},
+			{"0008", zero, outage, "", ""},
+			{"0008", zero, outage, connected, "outage"},
+			{"0008", before, voltage, "", ""},
+			{"0008", before, voltage, outage, "voltage"},
+			{"000c", before, connected, "", ""},
+			{"000c", before, connected, voltage, "reconnected"},
+		})
+	})
+	t.Run("natural loss and restoration with independent GEN changes", func(t *testing.T) {
+		// 2026-12-18: compress two recordings, repeating each changed state
+		// to model fresh confirmation polls absent from the change-only log.
+		const restored, genOn = "084508160855", "082a0829086e"
+		testRelaySteps(t, []relayStep{
+			{"000c", before, connected, "", ""},
+			{"0008", zero, outage, "", ""},
+			{"0008", zero, outage, connected, "outage"},
+			{"0000", zero, outage, "", ""},
+			{"0000", zero, outage, "", ""},
+			{"0004", restored, connected, "", ""},
+			{"0004", restored, connected, outage, "reconnected"},
+			{"000c", genOn, connected, "", ""},
+			{"000c", genOn, connected, "", ""},
+		})
+	})
+}
+
+func testRelaySteps(t *testing.T, steps []relayStep) {
+	t.Helper()
 	bin := buildCLI(t)
 	b := testbus.New(t)
 	t.Setenv("DBUS_SESSION_BUS_ADDRESS", b.Address)
 	compare, finish := startConsumer(t, b)
-	watch := busCommand(b, bin, "watch", "--json", "--count", "8")
+	watch := busCommand(b, bin, "watch", "--json", "--count", strconv.Itoa(len(steps)+1))
 	stream := jsonStream(t, watch)
 	var absent cliRecord
 	integrationOK(t, stream.Decode(&absent))
 	compare(absent, "")
-	src := &relayReplay{ready: make(chan struct{})}
+	src := &relayReplay{ready: make(chan struct{}), steps: steps}
 	svc, err := daemon.NewPacedReplay(restrictedSG05LP3{candidate: src})
 	integrationOK(t, err)
 	stop := servePolling(t, b, svc)
-	const connected, outage, voltage = "connected", "grid unavailable", "voltage present, disconnected"
-	for i, want := range []struct{ grid, from, alert string }{
-		{"unknown", "", ""}, {connected, "", ""},
-		{outage, "", ""}, {outage, connected, "outage"},
-		{voltage, "", ""}, {voltage, outage, "voltage"},
-		{connected, "", ""}, {connected, voltage, "reconnected"},
-	} {
+	for i, want := range append([]relayStep{{grid: "unknown"}}, steps...) {
 		var r cliRecord
 		integrationOK(t, stream.Decode(&r))
 		var change *struct {
@@ -198,7 +228,7 @@ func TestRestrictedRelayTransitions(t *testing.T) {
 			change != nil && (!change.Live || change.From != want.from || change.To != want.grid) {
 			t.Fatalf("step %d: %s %s", i, r.Grid, r.Transition)
 		}
-		if i > 0 && r.Measurements["RelayClosed"].Value != (want.grid == connected) {
+		if i > 0 && r.Measurements["RelayClosed"].Value != (want.grid == "connected") {
 			t.Fatal(i, r.Measurements["RelayClosed"])
 		}
 		compare(r, want.alert)
