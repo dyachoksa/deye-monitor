@@ -54,7 +54,7 @@ func TestLiveShortResume(t *testing.T) {
 		defer cancel()
 		for range 2 {
 			m, err := src.Read(ctx)
-			if err != nil || m.LoadW.Value != 650 || m.RelayClosed.Quality != telemetry.Unavailable {
+			if err != nil || m.LoadW.Value != 650 || m.RelayClosed.Quality != telemetry.Valid || !m.RelayClosed.Value {
 				t.Fatal(m, err)
 			}
 			time.Sleep(5 * time.Second)

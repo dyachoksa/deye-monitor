@@ -107,12 +107,12 @@ func TestSG05LP3PacedService(t *testing.T) {
 				t.Fatal(slot, f)
 			}
 			if slot == 5 || slot == 6 {
-				if attempts != 6 || f.Health != telemetry.Lost || f.RelayClosed.Quality != telemetry.Unavailable || f.Grid != telemetry.Unknown || f.GridV[0].At != at(41) {
+				if attempts != 6 || f.Health != telemetry.Lost || f.RelayClosed != telemetry.Sample(true, at(40)) || f.Grid != telemetry.Connected || f.GridV[0].At != at(41) {
 					t.Fatal(slot, attempts, f)
 				}
 				return nil
 			}
-			if f.Health != telemetry.Online || f.Grid != telemetry.Unknown || f.RelayClosed.Quality != telemetry.Unavailable || f.GridV[0] != telemetry.Sample(207.8, at(slot*10+1)) {
+			if f.Health != telemetry.Online || f.Grid != telemetry.Connected || f.RelayClosed != telemetry.Sample(true, at(slot*10)) || f.GridV[0] != telemetry.Sample(207.8, at(slot*10+1)) {
 				t.Fatal(slot, f)
 			}
 			coreStart := []int{0, 0, 0, 30, 30, 0, 0, 70, 70}[slot]
@@ -180,7 +180,8 @@ func TestRestrictedSG05LP3Recovery(t *testing.T) {
 			if i < 0 || i >= 9 || pub.Published != at([]int{5, 15, 25, 67, 77, 85, 92, 107, 117}[i]) {
 				t.Fatalf("unexpected publication %d at %v", pub.Sequence, time.Since(start))
 			}
-			if f.Source != src.ID() || f.Grid != telemetry.Unknown || f.RelayClosed.Quality != telemetry.Unavailable || f.Change != (telemetry.Transition{}) {
+			relay := telemetry.Sample(true, at([]int{0, 10, 20, 62, 72, 72, 72, 102, 112}[i]))
+			if f.Source != src.ID() || f.Grid != telemetry.Connected || f.RelayClosed != relay || f.Change != (telemetry.Transition{}) {
 				t.Fatal(i, f)
 			}
 			health := telemetry.Online

@@ -114,7 +114,7 @@ export class Presenter {
                 latest = field.observed;
             // A wall-clock observation can predate evaluation within the same poll.
             if (source === 'LIVE:SG05LP3')
-                partial ||= field.quality === 'stale' || (key === 'GridHz' && field.quality === 'invalid') ||
+                partial ||= field.quality === 'stale' || ((key === 'GridHz' || key === 'RelayClosed') && field.quality === 'invalid') ||
                                     (liveReadings.has(key) && field.quality !== 'valid');
             else
                 partial ||= field.quality !== 'valid' || (sim && field.age > 0);

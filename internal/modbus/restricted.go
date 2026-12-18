@@ -40,8 +40,7 @@ func (s restrictedSG05LP3) Read(ctx context.Context) (telemetry.Measurements, er
 		return telemetry.Measurements{}, err
 	}
 	// Start empty: new fields must never become visible just because a decoder
-	// learned to populate them. Withhold RelayClosed until register 552 bit 2
-	// is verified on this firmware. Absence means unknown, not an open relay.
+	// learned to populate them.
 	out := telemetry.Measurements{
 		LoadW:               m.LoadW,
 		PhaseLoadW:          m.PhaseLoadW,
@@ -54,6 +53,12 @@ func (s restrictedSG05LP3) Read(ctx context.Context) (telemetry.Measurements, er
 		DischargeW:          m.DischargeW,
 		GridV:               m.GridV,
 		GridImportW:         m.GridImportW,
+	}
+	// Use only the same-cycle relay/phase prefix. An invalid relay must still
+	// supersede any cached evidence rather than looking like a missed read.
+	if m.RelayClosed.Quality == telemetry.Invalid || (m.GridV[0].Quality == telemetry.Valid &&
+		m.GridV[1].Quality == telemetry.Valid && m.GridV[2].Quality == telemetry.Valid) {
+		out.RelayClosed = m.RelayClosed
 	}
 	if v := m.GridImportW; v.Quality == telemetry.Valid && !(v.Value > 0) {
 		// Only positive import has been compared. An explicit unsupported

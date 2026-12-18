@@ -5,14 +5,17 @@ package modbus
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"os"
 	"reflect"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"sdyachok.dev/deye-monitor/internal/daemon"
+	"sdyachok.dev/deye-monitor/internal/telemetry"
 	"sdyachok.dev/deye-monitor/internal/testbus"
 )
 
@@ -68,17 +71,22 @@ func TestRestrictedSG05LP3Clients(t *testing.T) {
 		if seq == "1" {
 			owner = r.Owner
 		}
-		if owner == "" || r.Owner != owner || r.Sequence != seq || r.Source != "LIVE:SG05LP3" || r.Grid != "unknown" || string(r.Transition) != "null" || r.Baseline != (seq == "1") {
+		grid := "connected"
+		if seq == "1" {
+			grid = "unknown"
+		}
+		if owner == "" || r.Owner != owner || r.Sequence != seq || r.Source != "LIVE:SG05LP3" || r.Grid != grid || string(r.Transition) != "null" || r.Baseline != (seq == "1") {
 			t.Fatalf("#%s: %+v", seq, r)
 		}
-		want := map[string]float64{}
+		want := map[string]any{}
 		if seq != "1" {
 			if r.Health != "online" {
 				t.Fatal(r.Health)
 			}
-			want = map[string]float64{
-				"BatteryTemperatureC": 18.8, "BatteryPercent": 100, "BatteryV": 54.09, "BatteryA": 2.13, "ChargeW": 0, "DischargeW": 113,
-				"LoadW": 332, "PhaseLoadW1": 258, "PhaseLoadW2": 77, "PhaseLoadW3": 0,
+			want = map[string]any{
+				"RelayClosed":         true,
+				"BatteryTemperatureC": 18.8, "BatteryPercent": 100., "BatteryV": 54.09, "BatteryA": 2.13, "ChargeW": 0., "DischargeW": 113.,
+				"LoadW": 332., "PhaseLoadW1": 258., "PhaseLoadW2": 77., "PhaseLoadW3": 0.,
 				"GridV1": 221.1, "GridV2": 220.8, "GridV3": 218.2,
 			}
 		}
@@ -91,9 +99,9 @@ func TestRestrictedSG05LP3Clients(t *testing.T) {
 			first = r
 		}
 		if seq == "3" {
-			want["GridImportW"] = 283
+			want["GridImportW"] = 283.
 			want["GridHz"] = 49.95
-			want["GridV1"], want["GridV2"], want["GridV3"] = 221, 220.4, 220
+			want["GridV1"], want["GridV2"], want["GridV3"] = 221., 220.4, 220.
 			for _, field := range []string{"LoadW", "PhaseLoadW1", "PhaseLoadW2", "PhaseLoadW3", "BatteryPercent", "BatteryTemperatureC", "BatteryV", "BatteryA", "ChargeW", "DischargeW"} {
 				if !reflect.DeepEqual(first.Measurements[field], r.Measurements[field]) {
 					t.Fatalf("exchange refreshed %s", field)
@@ -124,4 +132,81 @@ func TestRestrictedSG05LP3Clients(t *testing.T) {
 	integrationOK(t, watch.Process.Signal(os.Interrupt))
 	integrationOK(t, watch.Wait())
 	finish()
+}
+
+// The owner recorded bit pairs, not the full word. Reconstruct only bits 2/3.
+// The duplicate outage poll, return of voltage and reconnection are synthetic.
+type relayReplay struct {
+	ready chan struct{}
+	step  int
+}
+
+func (*relayReplay) ID() string { return "LIVE:SG05LP3" }
+
+func (s *relayReplay) Read(ctx context.Context) (telemetry.Measurements, error) {
+	select {
+	case <-ctx.Done():
+		return telemetry.Measurements{}, ctx.Err()
+	case <-s.ready:
+	}
+	flags, phases := "000c", "084208650859" // 211.4 / 214.9 / 213.7 V
+	s.step++
+	switch s.step {
+	case 2, 3:
+		flags, phases = "0008", "000000000000"
+	case 4, 5:
+		flags = "0008"
+	}
+	var m telemetry.Measurements
+	start := time.Now().Add(-500 * time.Millisecond)
+	data := [...]string{flags, phases, "0102004d0000014c", "0000000000000000", "04a415210064", "007100d5"}
+	for i, b := range sg05lp3Core() {
+		b.decode(&m, raw(data[i]), start.Add(time.Duration(i)*100*time.Millisecond))
+	}
+	return m, nil
+}
+
+func TestRestrictedRelayTransitions(t *testing.T) {
+	bin := buildCLI(t)
+	b := testbus.New(t)
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", b.Address)
+	compare, finish := startConsumer(t, b)
+	watch := busCommand(b, bin, "watch", "--json", "--count", "8")
+	stream := jsonStream(t, watch)
+	var absent cliRecord
+	integrationOK(t, stream.Decode(&absent))
+	compare(absent, "")
+	src := &relayReplay{ready: make(chan struct{})}
+	svc, err := daemon.NewPacedReplay(restrictedSG05LP3{candidate: src})
+	integrationOK(t, err)
+	stop := servePolling(t, b, svc)
+	const connected, outage, voltage = "connected", "grid unavailable", "voltage present, disconnected"
+	for i, want := range []struct{ grid, from, alert string }{
+		{"unknown", "", ""}, {connected, "", ""},
+		{outage, "", ""}, {outage, connected, "outage"},
+		{voltage, "", ""}, {voltage, outage, "voltage"},
+		{connected, "", ""}, {connected, voltage, "reconnected"},
+	} {
+		var r cliRecord
+		integrationOK(t, stream.Decode(&r))
+		var change *struct {
+			From, To string
+			Live     bool
+		}
+		integrationOK(t, json.Unmarshal(r.Transition, &change))
+		if r.Grid != want.grid || r.Source != "LIVE:SG05LP3" || (change != nil) != (want.alert != "") ||
+			change != nil && (!change.Live || change.From != want.from || change.To != want.grid) {
+			t.Fatalf("step %d: %s %s", i, r.Grid, r.Transition)
+		}
+		if i > 0 && r.Measurements["RelayClosed"].Value != (want.grid == connected) {
+			t.Fatal(i, r.Measurements["RelayClosed"])
+		}
+		compare(r, want.alert)
+		if i == 0 {
+			close(src.ready)
+		}
+	}
+	integrationOK(t, watch.Wait())
+	finish()
+	stop()
 }

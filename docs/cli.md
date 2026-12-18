@@ -1,6 +1,6 @@
 # deye-monitor command-line client
 
-`deye-monitor` reads the same [session D-Bus snapshots](dbus-api.md) as the [GNOME Shell extension](gnome-shell-extension.md#manual-comparison-in-the-test-session). Only `deye-monitord` runs playback and evaluates measurements. With [live monitoring](daemon.md#live-monitoring), expect `LIVE:SG05LP3`, unknown grid and no simulation controls. Communication loss is not an outage. The examples below use simulation and need no hardware. No command starts the service or substitutes another data source.
+`deye-monitor` reads the same [session D-Bus snapshots](dbus-api.md) as the [GNOME Shell extension](gnome-shell-extension.md#manual-comparison-in-the-test-session). Only `deye-monitord` runs playback and evaluates measurements. With [live monitoring](daemon.md#live-monitoring), expect `LIVE:SG05LP3`, relay-based grid state and no simulation controls. Communication loss is not an outage. The examples below use simulation and need no hardware. No command starts the service or substitutes another data source.
 
 ## Start here
 
@@ -185,4 +185,4 @@ make test-integration-race
 
 ## Optional installation and limits
 
-If the destination does not exist, `install -Dm755 .build/deye-monitor ~/.local/bin/deye-monitor` installs just the client. Invoke by that path if not on PATH. Remove only your own copy with `rm ~/.local/bin/deye-monitor`. `make clean` removes generated project binaries and coverage files. No service configuration is changed. The CLI has no history, notifications or hardware access. The [hardware record](hardware-validation.md) documents the limited checks on one SG05LP3 installation. Live grid state remains unknown and grid alerts are disabled pending independent relay verification.
+If the destination does not exist, `install -Dm755 .build/deye-monitor ~/.local/bin/deye-monitor` installs just the client. Invoke by that path if not on PATH. Remove only your own copy with `rm ~/.local/bin/deye-monitor`. `make clean` removes generated project binaries and coverage files. No service configuration is changed. The CLI has no history, notifications or hardware access. The [hardware record](hardware-validation.md) documents the limited checks on one SG05LP3 installation.

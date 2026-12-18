@@ -32,6 +32,7 @@ func TestSG05LP3FullSOC(t *testing.T) {
 		limited, err := (restrictedSG05LP3{candidate: c}).Read(t.Context())
 		want := telemetry.Measurements{
 			GridV:          m.GridV,
+			RelayClosed:    telemetry.Sample(true, start),
 			LoadW:          telemetry.Sample(tc.load, start.Add(2*time.Second)),
 			BatteryPercent: telemetry.Sample(100., start.Add(4*time.Second)),
 			ChargeW:        telemetry.Sample(0., start.Add(5*time.Second)),
@@ -62,22 +63,35 @@ func TestRestrictedSG05LP3BatteryPairs(t *testing.T) {
 	}
 }
 
-func TestRestrictedSG05LP3RelayAmbiguity(t *testing.T) {
+func TestRestrictedSG05LP3Relay(t *testing.T) {
 	now := time.Unix(100, 0)
 	c := sg05lp3Cycle{}
-	p, err := telemetry.NewProcessor(restrictedSG05LP3{candidate: c}, func() time.Time { return now }, telemetry.DefaultPolicy())
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, flags := range []string{"0001", "0005", "0009", "000d", "ffff"} {
-		for _, volts := range []string{"000000000000", "081e00000851", "081e08580851"} {
+	for _, tc := range []struct {
+		flags  string
+		states [3]telemetry.GridState
+	}{
+		{"0001", [3]telemetry.GridState{telemetry.GridUnavailable, telemetry.VoltagePresent, telemetry.VoltagePresent}},
+		{"0009", [3]telemetry.GridState{telemetry.GridUnavailable, telemetry.VoltagePresent, telemetry.VoltagePresent}},
+		{"0005", [3]telemetry.GridState{telemetry.Unknown, telemetry.Unknown, telemetry.Connected}},
+		{"000d", [3]telemetry.GridState{telemetry.Unknown, telemetry.Unknown, telemetry.Connected}},
+		{"ffff", [3]telemetry.GridState{telemetry.Unknown, telemetry.Unknown, telemetry.Unknown}},
+	} {
+		for i, volts := range []string{"000000000000", "081e00000851", "081e08580851"} {
+			p, err := telemetry.NewProcessor(restrictedSG05LP3{candidate: c}, func() time.Time { return now }, telemetry.DefaultPolicy())
+			if err != nil {
+				t.Fatal(err)
+			}
+			var mask uint8
+			if i == 1 && tc.states[i] == telemetry.VoltagePresent {
+				mask = 2
+			}
 			for range 2 {
 				now = now.Add(5 * time.Second)
-				c[552] = sg05lp3Payload{raw(flags), now.Add(-time.Second)}
+				c[552] = sg05lp3Payload{raw(tc.flags), now.Add(-time.Second)}
 				c[598] = sg05lp3Payload{raw(volts), now}
 				f, err := p.Poll(t.Context())
-				if err != nil || f.Health != telemetry.Online || f.GridV != c.decode().GridV || f.RelayClosed.Quality != telemetry.Unavailable || f.Grid != telemetry.Unknown || f.MissingPhaseMask != 0 || f.Change != (telemetry.Transition{}) {
-					t.Fatalf("flags %s phases %s: %+v %v", flags, volts, f, err)
+				if err != nil || f.Health != telemetry.Online || f.GridV != c.decode().GridV || f.RelayClosed != c.decode().RelayClosed || f.Grid != tc.states[i] || f.MissingPhaseMask != mask || f.Change != (telemetry.Transition{}) {
+					t.Fatalf("flags %s phases %s: %+v %v", tc.flags, volts, f, err)
 				}
 			}
 		}
@@ -92,7 +106,12 @@ func TestRestrictedSG05LP3Evidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// An unrestricted source would confirm an outage and a reconnection.
+	// Two fresh observations confirm each transition. After a lost read,
+	// a changed relay establishes a new baseline without an outage alert.
+	changes := map[int]telemetry.Transition{
+		2: {From: telemetry.Connected, To: telemetry.GridUnavailable},
+		4: {From: telemetry.GridUnavailable, To: telemetry.Connected},
+	}
 	for i, words := range []sg05lp3Words{restoredWords, outageWords, outageWords, restoredWords, restoredWords, outageWords, outageWords} {
 		now = now.Add(6 * time.Second)
 		r.load(words, now.Add(-5*time.Second), time.Second)
@@ -109,7 +128,11 @@ func TestRestrictedSG05LP3Evidence(t *testing.T) {
 			r.err = context.DeadlineExceeded
 		}
 		f, err := p.Poll(t.Context())
-		if err != r.err || f.Source != r.ID() || (f.Health == telemetry.Lost) != (i == 5) || f.Grid != telemetry.Unknown || f.MissingPhaseMask != 0 || f.Change != (telemetry.Transition{}) || f.RelayClosed.Quality != telemetry.Unavailable {
+		grid := telemetry.Connected
+		if words == outageWords && i != 5 {
+			grid = telemetry.GridUnavailable
+		}
+		if err != r.err || f.Source != r.ID() || (f.Health == telemetry.Lost) != (i == 5) || f.Grid != grid || f.MissingPhaseMask != 0 || f.Change != changes[i] || f.RelayClosed.Quality != telemetry.Valid {
 			t.Fatal(i, err, f)
 		}
 		if err == nil {

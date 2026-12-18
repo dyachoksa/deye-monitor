@@ -16,7 +16,7 @@ type sg05lp3Payload struct {
 	at   time.Time
 }
 
-// V105.1 register 552: bit 2 is the candidate grid relay. GEN (bit 3)
+// V105.1 register 552: bit 2 is the grid relay. GEN (bit 3)
 // and dry contacts (bits 7 and 8) do not indicate grid connection.
 func gridRelay(flags sg05lp3Payload) telemetry.Reading[bool] {
 	const knownFlags = 0x001f | 1<<7 | 1<<8

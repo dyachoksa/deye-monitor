@@ -9,7 +9,7 @@ import (
 	"sdyachok.dev/deye-monitor/internal/telemetry"
 )
 
-// Candidate flags stay inside the adapter, never in the live telemetry cache.
+// The GEN flag is diagnostic only; only the grid relay enters telemetry.
 // Stage one acquisition until the poller has checked for a clock discontinuity.
 type relayTrace struct {
 	out       *json.Encoder

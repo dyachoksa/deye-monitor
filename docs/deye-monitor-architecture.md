@@ -49,7 +49,7 @@ One panel button combines the SIM marker when applicable, grid or communication 
 
 **Load power** means the total load visible to the inverter. Calling it whole-home consumption requires confirmation that the installation measures every relevant circuit. Grid exchange remains a separate value.
 
-**Grid connection** follows the grid relay. Live monitoring omits the unverified relay, so the result is always unknown, without transitions or live alerts. Input voltages help explain an open relay. The service uses fresh, consistent evidence and avoids guessing why the inverter disconnected.
+**Grid connection** follows the grid relay. On the [observed SG05LP3 installation](hardware-validation.md#natural-grid-loss-2026-12-18) bit 2 of register 552 indicates grid relay closure. Bit 3 belongs to GEN/Smart Load, not grid state. Input voltages help explain an open relay. The service uses fresh, consistent evidence and avoids guessing why the inverter disconnected.
 
 | Evidence | State shown to the user |
 | --- | --- |

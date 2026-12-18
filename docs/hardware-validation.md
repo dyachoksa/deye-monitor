@@ -1,6 +1,6 @@
 # Hardware validation and reliability
 
-**0.8.0 closed with limitations (2026-12-18).** The [bounded live observation](#bounded-live-observation-2026-12-18) and [post-wake recovery](#post-wake-network-recovery-2026-12-18) support restricted live monitoring on this installation. Neither proves relay semantics or recovery from a logger-side timeout. Live grid state remains unknown and grid alerts remain disabled. All approvals are exhausted.
+**0.8.0 closed with limitations (2026-12-18).** The [bounded live observation](#bounded-live-observation-2026-12-18) and [post-wake recovery](#post-wake-network-recovery-2026-12-18) support restricted live monitoring on this installation. Neither proves relay semantics or recovery from a logger-side timeout. Live grid evaluation and alerts were disabled at closure. The later [natural grid loss](#natural-grid-loss-2026-12-18) corroborated the relay mapping on this installation. All approvals are exhausted.
 
 ## 0.7.0 validation summary
 
@@ -10,7 +10,7 @@
 
 The [live daemon option](daemon.md#live-monitoring) reuses the previously sampled plans and restricted fields. These offline tests did not use hardware. The historical SIM fixture results below are distinct from the current [CLI/GJS comparison](../internal/modbus/restricted_integration_test.go), which injects in-memory replies into the live source on a private bus. The [recovery rehearsal](#recovery-rehearsal-and-proposed-checks) now also uses that binding offline. A [short clock interruption](../internal/daemon/resume_test.go) resets the pending exchange even when the gap is shorter than two slots.
 
-[Post-wake network recovery](#post-wake-network-recovery-2026-12-18) was observed on this installation. Independent relay identification remains open. Follow the [separate approval procedure](#hardware-procedure-requires-fresh-approval); continuous operation cannot enforce those session ceilings.
+[Post-wake network recovery](#post-wake-network-recovery-2026-12-18) was observed on this installation. Relay identification was open at this stage. Follow the [separate approval procedure](#hardware-procedure-requires-fresh-approval); continuous operation cannot enforce those session ceilings.
 
 ## Bounded live observation (2026-12-18)
 
@@ -150,7 +150,7 @@ This trial exercised the framing code, not the normal daemon scheduler or client
 Public references, not a verified map for the installed firmware:
 
 - [V105.1](https://github.com/user-attachments/files/16798469/MODBUS.RTU.V105.1-20231006.pdf) p. 32 and [V104.3.1 for SG01-HP3-AM2](https://github.com/user-attachments/files/16597916/MODBUSRTU.V104.3.1.1111_SG01-HP3-AM2.pdf) p. 31 label register 552 bit 0 inverter, bit 2 grid and bit 3 generator (1 on). The [community three-phase profile](https://github.com/davidrapan/ha-solarman/blob/84982c5be1cda2c9642d87dd37e2bffd4aef6b83/custom_components/solarman/inverter_definitions/deye_p3.yaml#L1955-L1995) uses separate masks `0x0004` and `0x0008`. It references those documents and is not independent device evidence.
-- The [related SG05LP3-EU-SM2 manual](https://www.deyeinverter.com/deyeinverter/2026/12/02/B-Manual-SUN--3-12-K-SG05LP3-EU-SM2-30240301004732-20261202-en-vnAx.pdf#page=44) describes **Gen Port Use → SmartLoad Output → On Grid always on**. The owner confirmed Smart Load mode with **On Grid always on** checked. The GEN port can therefore be energized as an output when on-grid. This is consistent with both flags changing (`0001` → `000D`); bit 3 does not establish generator production or independently identify the grid relay. Keep bit 2 out of live grid decisions until independently corroborated for this installation, ideally in a naturally occurring state separating bits 2 and 3. Never compare the whole word to `000D` as a connection test.
+- The [related SG05LP3-EU-SM2 manual](https://www.deyeinverter.com/deyeinverter/2026/12/02/B-Manual-SUN--3-12-K-SG05LP3-EU-SM2-30240301004732-20261202-en-vnAx.pdf#page=44) describes **Gen Port Use → SmartLoad Output → On Grid always on**. The owner confirmed Smart Load mode with **On Grid always on** checked. The GEN port can therefore be energized as an output when on-grid. This is consistent with both flags changing (`0001` → `000D`); bit 3 does not establish generator production or independently identify the grid relay. A [later outage](#natural-grid-loss-2026-12-18) separated the two bits. Never compare the whole word to `000D` as a connection test.
 
 ### Relay decision review (offline)
 
@@ -161,11 +161,11 @@ The observed change is `0x0001 XOR 0x000D = 0x000C`. Either bit alone fits both 
 | `0001` | 0 | 0 | Observed during reported outage |
 | `000D` | 1 | 1 | Observed after restoration |
 | `0005` | 1 | 0 | Synthetic locally; also observed in the [related SM2 dump](#public-sg05lp3-relay-evidence) with the GEN bit clear |
-| `0009` | 0 | 1 | Synthetic only; candidate grid open, Smart Load on |
+| `0009` | 0 | 1 | Illustrative word; the [local recording](#natural-grid-loss-2026-12-18) captured this bit pair, not the full word |
 
 A naturally occurring mismatch requires an independent, time-aligned indication of actual grid connection and ideally Smart Load output status. Voltage return before closure could help test the timing, but voltage alone cannot identify either relay. If the flags never separate, seek a firmware-applicable vendor map rather than changing settings or inducing an outage. Any new reads require separate approval.
 
-The [restricted matrix](../internal/modbus/restricted_test.go) repeats all four combinations plus `FFFF` against zero, mixed and present phase voltages (30 synthetic polls). Voltage remains visible, grid unknown, with no missing-phase mask or transition. The [provisional replay](../internal/modbus/sg05lp3_grid_test.go) previously combined a cached open relay and fresh voltages after `FFFF`, incorrectly showing voltage present and disconnected. Rejected relay words now invalidate the cached observation; the next valid state establishes a silent baseline. These tests verify software behavior, not the bit mapping.
+The [restricted matrix](../internal/modbus/restricted_test.go) repeats all four combinations plus `FFFF` against zero, mixed and present phase voltages (30 synthetic polls). It checks the same state for both GEN positions, L2 missing with an open relay, unknown grid on contradictions or invalid flags and no baseline transitions. The [provisional replay](../internal/modbus/sg05lp3_grid_test.go) previously combined a cached open relay and fresh voltages after `FFFF`, incorrectly showing voltage present and disconnected. Rejected relay words now invalidate the cached observation; the next valid state establishes a silent baseline. These tests verify software behavior, not the bit mapping.
 
 ### Grid exchange references
 
@@ -240,7 +240,7 @@ This is detection at poll boundaries, not a wake hook. Until the loop runs again
 | 82, 85, 92 | First request unanswered; communication lost after 3 s. Age only at 92 s, no dial or timestamp refresh. |
 | 102, 112 | New core, online at 107 s with old import stale. Exchange refreshes it at 116 s. Stop. |
 
-Eight connections, 40 request starts (39 replies), nine publications after startup. Grid stays unknown with no transitions throughout. The [controlled-clock tests](../internal/daemon/resume_test.go) cover both default and paced polling during backoff and interrupted reads, including a silent new baseline and one later confirmed reconnection. The separate [client replay](#private-bus-sg05lp3-replay) checks notification decisions; this wire rehearsal does not deliver notifications.
+The original narrower plans used eight connections, 40 request starts (39 replies) and nine publications after startup. The current replay retains a fresh closed relay through the brief timeout, reports communication loss separately and emits no transitions. The [controlled-clock tests](../internal/daemon/resume_test.go) cover both default and paced polling during backoff and interrupted reads, including a silent new baseline and one later confirmed reconnection. The separate [client replay](#private-bus-sg05lp3-replay) checks notification decisions; this wire rehearsal does not deliver notifications.
 
 ```sh
 GOTOOLCHAIN=local GOPROXY=off go test -race -count=20 -timeout=60s -run 'Test(RestrictedSG05LP3Recovery|ResumeDuring)' ./internal/modbus ./internal/daemon
@@ -306,7 +306,7 @@ A [public diagnostic fixture](https://github.com/maxbanton/hass-deye-local/blob/
 
 [Hass Deye Local](https://github.com/maxbanton/hass-deye-local/blob/9db92ea94e3f0729893da14fa5e531d2c47216f3/custom_components/deye_local/models.py#L1055) uses bit 2. A [12K SM2 owner](https://github.com/maxbanton/hass-deye-local/issues/9#issuecomment-7125550802) separately confirmed a closed indication while connected, not a time-aligned comparison with this dump or a local disconnection test. [Barnex](https://github.com/bobyk/barnex-maps/blob/90b2ee5051da854e6abb24577962c284cc0c0dc5/maps/deye_sg04lp3.json#L15-L23) also uses bit 2 but [cites overlapping references](https://github.com/bobyk/barnex-maps/pull/5). This strengthens the bit 2 interpretation without verifying the installed firmware.
 
-No independent instantaneous connection flag was established. V105.1 labels 500 as operating state, 551 as power switch status and 503 as daily grid-connected seconds. A cumulative counter is not a relay indication; 503 is zero even in the above dump. Do not add it to polling. Seek firmware-specific confirmation of 552 or a natural, time-aligned local comparison as described in the [decision review](#relay-decision-review-offline). The adapter now decodes the candidate internally from the existing first reply of both plans. The [verification gate](modbus-tcp-adapter.md#restricted-publication-boundary) discards it before the live processor, so neither client sees a relay reading, grid transition or live alert. The public evidence review involved no device access.
+No independent instantaneous connection flag was established. V105.1 labels 500 as operating state, 551 as power switch status and 503 as daily grid-connected seconds. A cumulative counter is not a relay indication; 503 is zero even in the above dump. Do not add it to polling. Seek firmware-specific confirmation of 552 or a natural, time-aligned local comparison as described in the [decision review](#relay-decision-review-offline). The initial implementation decoded the candidate internally but withheld it from the live processor pending local evidence. The public evidence review involved no device access.
 
 ## Bounded relay comparison (2026-12-18)
 
@@ -318,13 +318,28 @@ After separate approval, the installed user service was stopped and absence of a
 | +10.075 s | `000D` | +11.078 s | `081C 082E 0836` | 207.6 / 209.4 / 210.2 |
 | +20.085 s | `000D` | +21.087 s | `081A 0839 0841` | 207.4 / 210.5 / 211.3 |
 
-The owner confirmed the inverter was on-grid during the comparison and the display showed approximately 207 / 210 / 210 V on L1 / L2 / L3. This is a rounded comparison across the observation window, not three individually timed display samples. Bits 2 and 3 stayed set, consistent with a closed grid relay and the configured Smart Load output. The run did not distinguish the bits or capture a transition. The temporary daemon published no snapshots or alerts; live grid evaluation remains gated.
+The owner confirmed the inverter was on-grid during the comparison and the display showed approximately 207 / 210 / 210 V on L1 / L2 / L3. This is a rounded comparison across the observation window, not three individually timed display samples. Bits 2 and 3 stayed set, consistent with a closed grid relay and the configured Smart Load output. The run did not distinguish the bits or capture a transition. The temporary daemon published no snapshots or alerts; live grid evaluation was still gated during that comparison.
 
 ## Passive transition comparison
 
 The [opt-in foreground recorder](user-bundle.md#passive-relay-comparison-optional-foreground-only) is for a separately authorized continuous session, not an extension of the bounded trial. No session is authorized by building or installing it. Record the inverter display time and timezone, independent connection indication, Smart Load output if available and phase voltages around naturally occurring transitions. Do not force a transition. Compare only within a continuous recording segment. A bit change may precede the voltage sample by about a second; polling can miss intermediate states. Equal bits throughout still cannot distinguish their roles. Do not infer a grid transition across a gap or from voltage, import or GEN alone.
 
-[Offline wire tests](../internal/modbus/relay_trace_test.go) exercise both six-request plans, independent flags, dry contacts, invalid replies, baseline recovery and bounded output. The [private-bus comparison](../internal/modbus/restricted_integration_test.go) records internally while checking both clients for unknown grid, unavailable relay and no alerts. These are not new hardware observations.
+[Offline wire tests](../internal/modbus/relay_trace_test.go) exercise both six-request plans, independent flags, dry contacts, invalid replies, baseline recovery and bounded output. The [private-bus comparison](../internal/modbus/restricted_integration_test.go) records internally while checking both clients for connected grid, closed relay and no startup alerts. These are not new hardware observations.
+
+## Natural grid loss (2026-12-18)
+
+The owner supplied a passive recording from the SUN-12K-SG05LP3-EU and reported that the inverter had just gone off-grid. Times below are UTC, rounded to milliseconds. The recorder stored changes and baselines, not full register words or every poll.
+
+| Event | Relay or gap time | Bit 2 | Bit 3 | Phase receipt | L1 / L2 / L3 (V) |
+| --- | --- | --- | --- | --- | --- |
+| Baseline | 13:52:15.972 | 1 | 1 | 13:52:16.985 | 207.2 / 219.2 / 212.5 |
+| Read gap | 15:15:30.441 | — | — | — | — |
+| Fresh baseline | 15:17:50.694 | 1 | 1 | 15:17:51.555 | 211.4 / 214.9 / 213.7 |
+| Change | 16:30:08.887 | 0 | 1 | 16:30:09.900 | 0 / 0 / 0 |
+
+At 18:30:08 local time (UTC+2) bit 2 was clear while bit 3 remained set. The three zero voltages were sampled about one second later. This distinguishes the flags on the monitored installation. Together with the owner report, prior connected comparisons, [protocol references](#relay-and-grid-exchange-review) and [SM2 evidence](#public-sg05lp3-relay-evidence), it supports using **552 bit 2** as the grid relay. The GEN flag alone does not establish physical Smart Load output. The earlier read gap was separate; its cause and exact duration are unknown.
+
+The [live allowlist](modbus-tcp-adapter.md#restricted-publication-boundary) now passes the relay to the existing grid evaluator. The [private-bus replay](../internal/modbus/restricted_integration_test.go) reconstructs the recorded bit pairs and phase voltages, with synthetic timing, other fields, repeated observations, voltage return and reconnection. It checks CLI and GJS parity and one recording-sink alert per confirmed change. The file does not establish physical switching times, two consecutive outage samples, restoration sequence, live banner delivery or thresholds near 10/180 V. No new logger access was needed.
 
 ## Private-bus SG05LP3 replay
 
@@ -368,7 +383,7 @@ Go 1.27.5 on Linux, cached dependencies, `GOTOOLCHAIN=local GOPROXY=off`, `DBUS_
 
 ## Hardware gate and observation record
 
-1. Confirm the exact model variant and obtain the applicable vendor protocol/map revision and pages for the reported firmware. The protocol version matched exactly and grid import matched at the reported display precision. Do not try fixture ranges. Review fixed read-only ranges, allowed function, rate and deadline in a daemon-only validation path before use. No live command exists today.
+1. Confirm the exact model variant and obtain the applicable vendor protocol/map revision and pages for the reported firmware. The protocol version matched exactly and grid import matched at the reported display precision. Do not try fixture ranges. Review fixed read-only ranges, allowed function, rate and deadline in a daemon-only validation path before use. Normal live polling is not a bounded validation command.
 2. Obtain explicit approval for one privately specified local logger, protocol, port, unit, exact ranges, maximum attempts, interval and duration. No scans, alternate addresses or units, cloud access, writes, setting changes or induced faults. Stop on unexpected framing, exception, disagreement or scope expiry; do not search for a working configuration.
 3. For each naturally observed state, pair daemon receipt time with the independent display reading and its refresh delay. Use stable windows and repeat comparisons. Define tolerance from documented precision, display rounding and observed timing **before** scoring. Mark changing or ambiguous samples inconclusive. Record only sanitized relative times, model/firmware, reference revision/page, permitted raw field words, conversion, decoded and displayed values with units, difference, tolerance and verdict. Keep identifiers, endpoints and private captures out of the repository.
 
@@ -377,7 +392,7 @@ Go 1.27.5 on Linux, cached dependencies, `GOTOOLCHAIN=local GOPROXY=off`, `DBUS_
 | Transport and mapping | Matched request/reply framing, function, port and unit; published vs wire numbering, width, byte/word order, signedness, scaling, invalid codes for each field | Version matched; 12 outage/restoration, 3 grid comparison, 180 paced, 33 alternating, 6 battery comparison and 28 planned-pause requests succeeded, mapping incomplete |
 | Load and generation | Active W vs kW, total and L1–L3, measurement boundary and excluded circuits, PV generation | Total and individual phase loads confirmed approximately; coverage and PV unverified |
 | Grid and battery | CT orientation, import/zero/export, SOC %, V, current A and charge/idle/discharge W; compare arrows as well as magnitude | SOC, charging power, full-SOC discharge, battery V and discharge A matched approximately; temperature matched at 18.8 °C; 2.74 kW import confirmed at display precision; zero/export and charging A unverified |
-| Grid connection | Independent grid relay indication open/closed, input L1/L2/L3 order and V, Hz, natural phase loss, voltage return before closure; reassess illustrative 10/180 V bands | Connected indication, rounded phase readings and grid frequency confirmed approximately; relay bit, absent-input Hz, phase loss and transition timing unresolved |
+| Grid connection | Independent grid relay indication open/closed, input L1/L2/L3 order and V, Hz, natural phase loss, voltage return before closure; reassess illustrative 10/180 V bands | Connected indication, rounded phase readings and grid frequency confirmed approximately; bit 2 corroborated by natural loss with bit 3 still set; absent-input Hz, phase loss and transition timing unresolved |
 | Reliability and alerts | Count attempts, timeouts, partial blocks, latency and recovery intervals during approved observation. Correlate natural gaps and normal suspend/resume with sequences, CLI, Shell and display. Verify no catch-up burst, loss alert masquerading as outage, replay or duplicate, and one enabled alert per subsequent confirmed transition | 30/30 core, 6/6 alternating, 5/5 planned-pause and 12/12 live observation cycles completed; [physical sleep](#owner-initiated-suspend-2026-12-18) cleared cached readings. A [separate recovery run](#post-wake-network-recovery-2026-12-18) restored telemetry on the first retry without a grid event |
 
 If the display cannot independently establish a value (especially relay position), seek applicable independent evidence and leave it unknown. Never infer it from net flow. Do not provoke a transition to fill a row. Keep unsupported fields absent and the production profile disabled until reviewed comparisons substantiate the mapping and behavior for this installation.

@@ -6,7 +6,8 @@ User-visible changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 ### Added
 
-- Optional [passive relay recording](docs/user-bundle.md#passive-relay-comparison-optional-foreground-only) for live SG05LP3 monitoring. `--record-relays` records candidate grid and GEN bit changes with phase voltages locally, without extra requests, live grid decisions or notifications.
+- Live SG05LP3 grid status in both clients using register 552 bit 2 and phase voltages. GNOME can notify on confirmed outages, voltage return before reconnection and reconnection. Notifications default off; previously enabled preferences now apply to live events. No extra reads.
+- Optional [passive relay recording](docs/user-bundle.md#passive-relay-comparison-optional-foreground-only) for live SG05LP3 monitoring. `--record-relays` records grid and GEN bit changes with phase voltages locally, without extra requests or changes to grid decisions or notifications.
 
 - Live SG05LP3 snapshots now include L1–L3 load, grid frequency, and battery temperature, voltage and current. Both clients use the same readings. Temperature shares the voltage and SOC request. The expanded exchange poll adds one FC03 request per alternating pair; the polling interval is unchanged.
 
@@ -32,4 +33,4 @@ User-visible changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 Stop monitoring and review login startup before replacing files. [Back up manual copies](docs/user-bundle.md#upgrade-and-rollback) rather than overwriting them. Preserve private configuration and use only one source override. The extension UUID, settings schema and preferences are unchanged. Keep the exact verified bundle for removal or rollback.
 
-The [hardware limitations](docs/hardware-validation.md) still apply: live SG05LP3 monitoring is opt-in and read-only, grid state remains unknown and live grid alerts remain off. A lost logger connection is not a grid outage.
+The [hardware limitations](docs/hardware-validation.md) still apply: live SG05LP3 monitoring is opt-in and read-only. The relay mapping is corroborated on one installation, not all firmware variants. A lost logger connection is not a grid outage.

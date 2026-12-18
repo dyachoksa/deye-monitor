@@ -46,7 +46,7 @@ func runWithService(args []string, serve func(context.Context, *daemon.Service) 
 	})
 	var name string
 	selected, live := false, false
-	flags.BoolFunc("live-sg05lp3", "read local SG05LP3 using Preferences or DEYE_LOGGER_IPV4 (no grid alerts)", func(value string) error {
+	flags.BoolFunc("live-sg05lp3", "read local SG05LP3 using Preferences or DEYE_LOGGER_IPV4", func(value string) error {
 		if selected || value != "true" {
 			return errors.New("select one source without a flag value")
 		}

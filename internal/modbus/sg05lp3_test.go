@@ -22,7 +22,7 @@ func TestSG05LP3RelayFlags(t *testing.T) {
 		}
 		m, err := (restrictedSG05LP3{candidate: c}).Read(t.Context())
 		if err != nil || m.RelayClosed != (telemetry.Reading[bool]{}) {
-			t.Fatalf("%s escaped verification gate: %+v, %v", tc.flags, m.RelayClosed, err)
+			t.Fatalf("%s exposed unpaired relay: %+v, %v", tc.flags, m.RelayClosed, err)
 		}
 	}
 	for _, flags := range []string{"", "04", "000400", "0024", "0044", "0204", "8004", "ffff"} {

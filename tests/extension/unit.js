@@ -163,7 +163,13 @@ delete olderCore.BatteryTemperatureC;
 equal(view({...liveSnapshot, values: olderCore}).status, 'Online');
 for (const [quality, warning] of [['valid', null], ['invalid', 'partial'], ['stale', 'partial']])
     equal(view({...liveSnapshot, values: {...liveCore, GridHz: [quality, 0, 49.95]}}).warning, warning);
-equal(view(liveSnapshot).fields.RelayClosed.text, '—');
+equal(view(liveSnapshot).fields.RelayClosed.text, '—'); // Older live daemon.
+equal(view({...liveSnapshot, relay: ['invalid', 0, false]}).warning, 'partial');
+const offGrid = view({...liveSnapshot, grid: 'grid unavailable', relay: valid(false),
+    values: {...liveCore, GridV1: valid(0), GridV2: valid(0), GridV3: valid(0)}});
+equal(offGrid.fields.RelayClosed.text, 'Open');
+equal(offGrid.warning, null);
+equal(offGrid.gridText, 'Grid unavailable');
 equal(view({...liveSnapshot, source: 'SIM:test'}).warning, 'partial');
 for (const key of Object.keys(liveCore)) {
     for (const quality of ['invalid', 'unavailable', 'stale'])

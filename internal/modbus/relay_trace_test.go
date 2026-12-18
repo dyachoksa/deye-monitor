@@ -48,7 +48,14 @@ func TestPassiveRelayRecording(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 			m, err := s.Read(ctx)
 			cancel()
-			if (err != nil) != (tc.event == "read_gap") || calls != i+1 || out.Len() != 0 || m.RelayClosed.Quality != telemetry.Unavailable {
+			wantRelay := telemetry.Sample(tc.grid, start)
+			switch tc.event {
+			case "read_gap":
+				wantRelay = telemetry.Reading[bool]{}
+			case "invalid_flags":
+				wantRelay.Quality = telemetry.Invalid
+			}
+			if (err != nil) != (tc.event == "read_gap") || calls != i+1 || out.Len() != 0 || m.RelayClosed != wantRelay {
 				t.Fatalf("cycle %d: calls=%d relay=%v trace=%s err=%v", i, calls, m.RelayClosed, out.String(), err)
 			}
 			if tc.event == "clock_gap" {
